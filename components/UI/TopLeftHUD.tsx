@@ -12,14 +12,8 @@ interface TopLeftHUDProps {
 type HUDButton = 'tv' | 'radio' | 'about' | 'works' | 'vision' | 'lifestyle' | 'extras';
 
 export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
-    const { camera, scene } = useThree();
+    const { camera } = useThree();
 
-    useEffect(() => {
-        scene.add(camera);
-        return () => {
-            scene.remove(camera);
-        };
-    }, [camera, scene]);
 
     const meshRef = useRef<THREE.Mesh>(null);
     const textureRef = useRef<THREE.CanvasTexture | null>(null);
@@ -99,6 +93,9 @@ export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
             }
         });
 
+        ctx.save();
+        ctx.globalAlpha = 1.0;
+        ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
 
         MENU_ITEMS.forEach((item, i) => {
@@ -159,6 +156,8 @@ export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
             }
             ctx.restore();
         });
+
+        ctx.restore();
 
         if (textureRef.current) textureRef.current.needsUpdate = true;
 
@@ -258,6 +257,7 @@ export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
             onPointerMove={handlePointerMove}
             onPointerOut={handlePointerOut}
             onClick={handleClick}
+            renderOrder={999}
         >
             <planeGeometry args={[1, 1]} />
             <meshBasicMaterial
@@ -266,6 +266,7 @@ export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
                 depthTest={false}
                 depthWrite={false}
                 side={THREE.DoubleSide}
+                toneMapped={false}
             />
         </mesh>,
         camera

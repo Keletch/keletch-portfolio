@@ -5,7 +5,7 @@ import { useSettingsStore, SettingsState } from '@/components/store/useSettingsS
 import { useFigureTransition } from '@/hooks/useFigureTransition';
 
 export function GamePromptOverlay() {
-    const { camera, scene } = useThree();
+    const { camera } = useThree();
     const activeGamePrompt = useSettingsStore((state: SettingsState) => state.activeGamePrompt);
     const setActiveGamePrompt = useSettingsStore((state: SettingsState) => state.setActiveGamePrompt);
     const setGamePromptFading = useSettingsStore((state: SettingsState) => state.setGamePromptFading);
@@ -14,10 +14,6 @@ export function GamePromptOverlay() {
     const isLocked = useRef(false);
     const wasFading = useRef(false);
 
-    useEffect(() => {
-        scene.add(camera);
-        return () => { scene.remove(camera); };
-    }, [camera, scene]);
 
     const meshRef = useRef<THREE.Mesh>(null);
     const textureRef = useRef<THREE.CanvasTexture | null>(null);
@@ -220,7 +216,10 @@ export function GamePromptOverlay() {
         document.body.style.cursor = 'auto';
 
         if (hit === 'start') {
-            alert("Game launching logic not yet implemented for " + activeGamePrompt);
+            const gameName = activeGamePrompt;
+            setActiveGamePrompt(null);
+            // Launch the game after the prompt fades
+            useSettingsStore.getState().setActiveGame(gameName);
         } else if (hit === 'close') {
             setActiveGamePrompt(null);
         }

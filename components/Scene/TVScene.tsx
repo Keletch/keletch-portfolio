@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Canvas, ThreeEvent, events } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
@@ -28,6 +28,7 @@ import { useSettingsStore } from '@/components/store/useSettingsStore';
 import { ResettableRigidBody } from '@/components/Scene/ResettableRigidBody';
 import { GamePromptOverlay } from '@/components/Television/Extras/Games/GamePromptOverlay';
 import { GameSelectionHUD } from '@/components/Television/Extras/Games/GameSelectionHUD';
+import QwertyShotScene from '@/components/Television/Extras/Games/QwertyShot/QwertyShotScene';
 import { useFrame, useThree } from '@react-three/fiber';
 
 RectAreaLightUniformsLib.init();
@@ -65,6 +66,26 @@ function CinematicLighting() {
             }
         });
     });
+    return null;
+}
+
+function CameraManager() {
+    const { camera: r3fCamera, scene: r3fScene } = useThree();
+    const isGameActive = useSettingsStore(state => state.activeGame);
+    
+    useEffect(() => {
+        // Core Camera Attachment: ensuring the camera is in the scene graph 
+        // This is REQUIRED for camera-space portals like HUDs and QwertyShot.
+        r3fScene.add(r3fCamera);
+        
+        return () => {
+            // We keep the camera in the scene graph as long as the Canvas is alive.
+            // UNLESS we are specifically switching tasks, but the room's scene 
+            // root stays persistent here.
+            r3fScene.remove(r3fCamera);
+        };
+    }, [r3fCamera, r3fScene, isGameActive]);
+
     return null;
 }
 
@@ -260,6 +281,9 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
     const pendingViewState = useRef<ViewState | null>(null);
     const pendingCameraSettle = useRef<boolean | null>(null);
     const isGamePromptFading = useSettingsStore(state => state.isGamePromptFading);
+    const activeGame = useSettingsStore(state => state.activeGame);
+    const setActiveGame = useSettingsStore(state => state.setActiveGame);
+ 
 
     const bufferedSetViewState = (target: ViewState, settle?: boolean) => {
         const promptActive = useSettingsStore.getState().activeGamePrompt !== null;
@@ -305,6 +329,14 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
     }, []);
 
     const setGlobalResetTrigger = useSettingsStore(state => state.setGlobalResetTrigger);
+ 
+    const handleQwertyExit = useCallback(() => {
+        import('@/components/Television/Extras/Games/QwertyShot/QwertyShotSound').then(m => m.stopMusic());
+        setActiveGame(null);
+        setViewState('default');
+        setShouldPausePhysics(false);
+        setGlobalResetTrigger(Date.now());
+    }, [setActiveGame, setViewState, setShouldPausePhysics, setGlobalResetTrigger]);
 
     const paletteConfig = PALETTE_CONFIGS[palette];
 
@@ -446,7 +478,12 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
                 })}
             >
                 <PerformanceMonitor onIncline={() => setDpr(isMobileMode ? 1.0 : 1.5)} onDecline={() => setDpr(0.7)} >
+                    <CameraManager />
                     <color attach="background" args={['#000000']} />
+
+                    {/* ─── SCENE SWAP: Room vs Game ─── */}
+                    {!activeGame && (
+                        <>
                     <ambientLight intensity={settings.ambientIntensity} />
                     <directionalLight position={[0, 10, 5]} intensity={2.0} color="#fff0dd" />
                     <spotLight position={[0, 8, 6]} angle={1.2} penumbra={0.4} intensity={80} color="#ffc485" />
@@ -574,6 +611,14 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
                         onContactSelect={() => bufferedSetViewState('tv_mobile_focus', false)}
                     />
                     <ZoomTutorial viewState={viewState} />
+                        </>
+                    )}
+
+                    {activeGame === 'QWERTYSHOOT' && (
+                        <QwertyShotScene onExit={handleQwertyExit} />
+                    )}
+
+                    {/* CRT always stays active */}
                     <CRTOverlay />
                 </PerformanceMonitor>
             </Canvas>

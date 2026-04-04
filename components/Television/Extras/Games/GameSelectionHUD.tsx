@@ -8,17 +8,13 @@ interface GameSelectionHUDProps {
 }
 
 export function GameSelectionHUD({ viewState }: GameSelectionHUDProps) {
-    const { camera, scene } = useThree();
+    const { camera } = useThree();
     const activeGamePrompt = useSettingsStore((state: SettingsState) => state.activeGamePrompt);
     const availableGames = useSettingsStore((state: SettingsState) => state.availableGames);
     const selectedGameIndex = useSettingsStore((state: SettingsState) => state.selectedGameIndex);
     const setSelectedGameIndex = useSettingsStore((state: SettingsState) => state.setSelectedGameIndex);
     const premiumGlowIntensity = useSettingsStore((state: SettingsState) => state.premiumGlowIntensity);
 
-    useEffect(() => {
-        scene.add(camera);
-        return () => { scene.remove(camera); };
-    }, [camera, scene]);
 
     useEffect(() => {
         if (viewState !== 'nes_focus') {

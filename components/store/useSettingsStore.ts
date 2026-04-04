@@ -38,6 +38,7 @@ export interface SettingsState {
     isGamePromptFading: boolean;
     availableGames: string[];
     selectedGameIndex: number;
+    activeGame: string | null;
 
     // Actions
     setGlobalResetTrigger: (time: number) => void;
@@ -50,6 +51,7 @@ export interface SettingsState {
     setActiveGamePrompt: (game: string | null) => void;
     setGamePromptFading: (val: boolean) => void;
     setSelectedGameIndex: (index: number) => void;
+    setActiveGame: (game: string | null) => void;
     setTheme: (theme: ThemeName) => void;
     nextTheme: () => void;
     prevTheme: () => void;
@@ -114,6 +116,7 @@ export const useSettingsStore = create<SettingsState>()(
             isGamePromptFading: false,
             availableGames: ['SELECT GAME', 'QWERTYSHOOT'],
             selectedGameIndex: 0,
+            activeGame: null,
 
             setGlobalResetTrigger: (time: number) => set({ globalResetTrigger: time, itemsReadyCount: 0, globalUnfreezeTrigger: 0 }),
 
@@ -137,6 +140,7 @@ export const useSettingsStore = create<SettingsState>()(
             setActiveGamePrompt: (game: string | null) => set({ activeGamePrompt: game }),
             setGamePromptFading: (val: boolean) => set({ isGamePromptFading: val }),
             setSelectedGameIndex: (index) => set({ selectedGameIndex: index }),
+            setActiveGame: (game: string | null) => set({ activeGame: game }),
             setTheme: (theme: ThemeName) => set({ theme }),
 
             nextTheme: () => set((state) => {

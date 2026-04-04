@@ -15,15 +15,8 @@ interface PaletteSelectorProps {
 }
 
 export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect, onContactSelect }: PaletteSelectorProps) {
-    const { camera, scene } = useThree();
+    const { camera } = useThree();
 
-    useEffect(() => {
-        // Sync camera with scene for HUD rendering
-        scene.add(camera);
-        return () => {
-            scene.remove(camera);
-        };
-    }, [camera, scene]);
 
     const meshRef = useRef<THREE.Mesh>(null);
     const textureRef = useRef<THREE.CanvasTexture | null>(null);
@@ -73,6 +66,9 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
             }
         });
 
+        ctx.save();
+        ctx.globalAlpha = 1.0;
+        ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
 
         // We push the other 4 over by 40px to make room on the right
@@ -89,6 +85,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         drawHUDSettingsGear(ctx, settingsX, btnY, hoverProgressTheme.current.settings, '#ffffff');
         drawHUDFullscreenIcon(ctx, expandX, btnY, hoverProgressTheme.current.expand, '#ffffff');
 
+        ctx.restore();
         textureRef.current.needsUpdate = true;
 
         // Real-time layout stabilization: compensates for FOV changes (zoom)
@@ -202,6 +199,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
                 transparent
                 depthTest={false}
                 depthWrite={false}
+                toneMapped={false}
             />
         </mesh>,
         camera
