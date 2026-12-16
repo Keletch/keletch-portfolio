@@ -1,0 +1,7 @@
+# Binary assets: never convert line endings
+*.pdf binary
+*.glb binary
+*.webm binary
+*.avif binary
+*.png binary
+*.jpg binary
