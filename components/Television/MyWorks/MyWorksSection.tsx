@@ -1,3 +1,4 @@
+import { useT } from '@/components/i18n/useT';
 import MyWorks from '@/components/Television/MyWorks/MyWorks';
 import { InteractiveTVWrapper } from '@/components/Scene/InteractiveTVWrapper';
 
@@ -13,6 +14,7 @@ const tv3Position = { x: -1.9, y: 2.5, z: 0.40 }; // Toxic / MyWorks
 const toxicCollider = { size: [1.05, 0.60, 0.24] as [number, number, number], offset: [0.00, 0.26, -0.04] as [number, number, number] };
 
 export default function MyWorksSection({ viewState, onNavigate, themeOverride }: MyWorksSectionProps) {
+    const t = useT();
     return (
         <InteractiveTVWrapper
             tvPosition={tv3Position}
@@ -29,7 +31,7 @@ export default function MyWorksSection({ viewState, onNavigate, themeOverride }:
                 theme={(themeOverride || 'toxic') as "toxic"}
                 scale={1.1}
                 invertY={true}
-                focusedText="My Works"
+                focusedText={t('section.works')}
                 isFocused={viewState === 'tv_lcd_focus'}
 
                 // Top Left: Menu

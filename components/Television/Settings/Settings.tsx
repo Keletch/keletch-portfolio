@@ -8,29 +8,33 @@ import { useTVModel } from '@/hooks/useTVModel';
 import { updateButtonHoverAnimation } from '../SharedHelpers';
 import { useFigureTransition } from '@/hooks/useFigureTransition';
 import { useSettingsStore } from '@/components/store/useSettingsStore';
+import { tNow } from '@/components/i18n/useT';
+import { useLanguageStore } from '@/components/i18n/useLanguageStore';
+import type { TranslationKey } from '@/components/i18n/translations';
 
 const SETTINGS_ROWS = [
-    { type: 'header', label: '--- VISUAL ---' },
-    { id: 'theme', label: 'THEME', type: 'setting' },
-    { id: 'curve', label: 'CURVATURE', type: 'setting' },
-    { id: 'vignette', label: 'VIGNETTE', type: 'setting' },
-    { id: 'scanline', label: 'SCANLINE OPACITY', type: 'setting' },
-    { id: 'scanlineCount', label: 'SCANLINE COUNT', type: 'setting' },
-    { id: 'noise', label: 'NOISE', type: 'setting' },
-    { id: 'blur', label: 'VHS BLUR', type: 'setting' },
-    { id: 'aberration', label: 'ABERRATION', type: 'setting' },
-    { id: 'premiumGlow', label: 'PREMIUM GLOW', type: 'setting' },
-    { id: 'barrel', label: 'BARREL SCANLINE', type: 'setting' },
-    { type: 'header', label: '--- AUDIO ---' },
-    { id: 'musicVolume', label: 'MUSIC VOLUME', type: 'setting' },
-    { id: 'bubblesVolume', label: 'BUBBLES VOLUME', type: 'setting' },
-    { type: 'header', label: '--- ENVIRONMENT ---' },
-    { id: 'ambient', label: 'AMBIENT LIGHT', type: 'setting' },
-    { type: 'header', label: '--- PHYSICS ---' },
-    { id: 'gravity', label: 'GRAVITY', type: 'setting' },
-    { type: 'header', label: '--- CAMERA ---' },
-    { id: 'fov', label: 'CAMERA FOV', type: 'setting' }
-] as const;
+    { type: 'header', key: 'settings.visual' },
+    { id: 'language', key: 'settings.language', type: 'setting' },
+    { id: 'theme', key: 'settings.theme', type: 'setting' },
+    { id: 'curve', key: 'settings.curve', type: 'setting' },
+    { id: 'vignette', key: 'settings.vignette', type: 'setting' },
+    { id: 'scanline', key: 'settings.scanline', type: 'setting' },
+    { id: 'scanlineCount', key: 'settings.scanlineCount', type: 'setting' },
+    { id: 'noise', key: 'settings.noise', type: 'setting' },
+    { id: 'blur', key: 'settings.blur', type: 'setting' },
+    { id: 'aberration', key: 'settings.aberration', type: 'setting' },
+    { id: 'premiumGlow', key: 'settings.premiumGlow', type: 'setting' },
+    { id: 'barrel', key: 'settings.barrel', type: 'setting' },
+    { type: 'header', key: 'settings.audio' },
+    { id: 'musicVolume', key: 'settings.musicVolume', type: 'setting' },
+    { id: 'bubblesVolume', key: 'settings.bubblesVolume', type: 'setting' },
+    { type: 'header', key: 'settings.environment' },
+    { id: 'ambient', key: 'settings.ambient', type: 'setting' },
+    { type: 'header', key: 'settings.physics' },
+    { id: 'gravity', key: 'settings.gravity', type: 'setting' },
+    { type: 'header', key: 'settings.camera' },
+    { id: 'fov', key: 'settings.fov', type: 'setting' }
+] as const satisfies readonly { type: string; key: TranslationKey; id?: string }[];
 
 const ROW_HEIGHT = 50;
 const VISIBLE_ROWS = 6.5;
@@ -223,10 +227,10 @@ export default function SettingsTV({
             // Slider area (Numeric input for FOV)
             if (row.id === 'fov') {
                 if (Math.abs(dx - 130) < 60 && Math.abs(dy - rowY) < 20) return `fov_input` as const;
-            } else if (row.id !== 'barrel') {
+            } else if (row.id !== 'barrel' && row.id !== 'language') {
                 if (Math.abs(dx - controlsX) < 80 && Math.abs(dy - rowY) < 20) return `${row.id}_slider` as const;
             } else {
-                // Toggle barrel
+                // On/off style toggles (barrel, language)
                 if (Math.abs(dx - controlsX) < 40 && Math.abs(dy - rowY) < 20) return `${row.id}_inc` as const;
             }
         }
@@ -370,11 +374,11 @@ export default function SettingsTV({
                         if (rowY < viewportStartY - ROW_HEIGHT || rowY > viewportEndY + ROW_HEIGHT) return;
 
                         if (row.type === 'header') {
-                            if (isMobile && row.label === '--- CAMERA ---') return;
+                            if (isMobile && row.key === 'settings.camera') return;
                             ctx.textAlign = 'center';
                             ctx.fillStyle = highlightColor;
                             ctx.font = '900 20px "Courier New", monospace';
-                            ctx.fillText(row.label, 0, rowY);
+                            ctx.fillText(tNow(row.key), 0, rowY);
                             ctx.font = '900 18px "Courier New", monospace';
                             return;
                         }
@@ -393,7 +397,7 @@ export default function SettingsTV({
                         // Label
                         ctx.textAlign = 'left';
                         ctx.fillStyle = textColor;
-                        ctx.fillText(row.label, -200, rowY);
+                        ctx.fillText(tNow(row.key), -200, rowY);
 
                         // Control
                         const controlsX = 130;
@@ -407,8 +411,13 @@ export default function SettingsTV({
                             ctx.fillText('<', controlsX - 60, rowY);
                             ctx.fillStyle = hoveredButton === `${row.id}_inc` ? highlightColor : textColor;
                             ctx.fillText('>', controlsX + 60, rowY);
+                        } else if (row.id === 'language') {
+                            const val = useLanguageStore.getState().language === 'es' ? 'ESPAÑOL' : 'ENGLISH';
+                            ctx.textAlign = 'center';
+                            ctx.fillStyle = isHovered ? highlightColor : textColor;
+                            ctx.fillText(val, controlsX, rowY);
                         } else if (row.id === 'barrel') {
-                            const val = settings.barrelScanline ? 'ON' : 'OFF';
+                            const val = settings.barrelScanline ? tNow('settings.on') : tNow('settings.off');
                             ctx.textAlign = 'center';
                             ctx.fillStyle = isHovered ? highlightColor : textColor;
                             ctx.fillText(val, controlsX, rowY);
@@ -598,6 +607,7 @@ export default function SettingsTV({
                             else if (hit === 'theme_inc') settings.nextTheme();
                             else if (hit === 'theme_dec') settings.prevTheme();
                             else if (hit === 'barrel_inc' || hit === 'barrel_dec') settings.toggleBarrel();
+                            else if (hit === 'language_inc' || hit === 'language_dec') useLanguageStore.getState().toggleLanguage();
                             else if (hit === 'fov_input') {
                                 setIsEditingFov(true);
                                 setFovInputBuffer(Math.round(settings.cameraFOV).toString());

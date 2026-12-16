@@ -5,7 +5,7 @@ export interface TelevisionProps {
     rotation?: [number, number, number];
     scale?: number;
     rotationX?: number;
-    theme?: 'classic' | 'toxic' | 'blood' | 'amber' | 'glitch' | 'holo' | 'hacker' | 'noir' | 'velvet' | 'gold' | 'sulfur' | 'toon' | 'cyan' | 'magenta' | 'terminal' | 'void' | 'mobile';
+    theme?: 'classic' | 'toxic' | 'blood' | 'amber' | 'glitch' | 'holo' | 'hacker' | 'noir' | 'velvet' | 'gold' | 'sulfur' | 'toon' | 'cyan' | 'magenta' | 'terminal' | 'void' | 'mobile' | 'rewind' | 'tracking' | 'dub' | 'cream';
     invertY?: boolean;
     gazeOffset?: { x: number; y: number };
     uvRotation?: number;
@@ -247,6 +247,60 @@ export const THEMES: Record<NonNullable<TelevisionProps['theme']>, ThemeColors> 
         scleraColor: '#ffffff',
         textColor: '#ffd700',
         highlightColor: '#ffaa00'
+    },
+    // VHS "tape" family: one muted, harmonious palette (phosphor amber, worn teal,
+    // dusty rose, paper cream) so every screen feels like the same old tape.
+    rewind: {
+        bgColor: '#120a05',
+        baseColor: 'rgba(60, 34, 14, 0.28)',
+        glowCenter: 'rgba(232, 165, 87, 0.12)',
+        irisColor: '#e8a557',
+        lightColor: '#ff9a4a',
+        lightIntensity: 6.5,
+        vignetteColor: 'rgba(14, 7, 2, 0.95)',
+        lookRange: 26,
+        scleraColor: '#f6ead6',
+        textColor: '#f2d2a0',
+        highlightColor: '#ffb870'
+    },
+    tracking: {
+        bgColor: '#051113',
+        baseColor: 'rgba(16, 52, 56, 0.28)',
+        glowCenter: 'rgba(95, 200, 192, 0.11)',
+        irisColor: '#5fc8c0',
+        lightColor: '#3fb3b0',
+        lightIntensity: 6.0,
+        vignetteColor: 'rgba(2, 10, 12, 0.95)',
+        lookRange: 26,
+        scleraColor: '#eef6f2',
+        textColor: '#a8e0d8',
+        highlightColor: '#7fe3d8'
+    },
+    dub: {
+        bgColor: '#13070d',
+        baseColor: 'rgba(60, 20, 36, 0.28)',
+        glowCenter: 'rgba(224, 112, 143, 0.11)',
+        irisColor: '#e0708f',
+        lightColor: '#d95a7e',
+        lightIntensity: 6.0,
+        vignetteColor: 'rgba(12, 3, 8, 0.95)',
+        lookRange: 26,
+        scleraColor: '#f8ece8',
+        textColor: '#f0b5c4',
+        highlightColor: '#ff9db5'
+    },
+    cream: {
+        bgColor: '#100e0a',
+        baseColor: 'rgba(46, 40, 30, 0.28)',
+        glowCenter: 'rgba(233, 220, 192, 0.08)',
+        irisColor: '#d9c7a0',
+        lightColor: '#fff0d0',
+        lightIntensity: 4.5,
+        vignetteColor: 'rgba(8, 7, 5, 0.96)',
+        lookRange: 26,
+        scleraColor: '#f3ead6',
+        textColor: '#f3ead6',
+        highlightColor: '#e8a557'
     },
     mobile: {
         bgColor: '#000000',

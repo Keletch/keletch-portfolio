@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ThreeEvent } from '@react-three/fiber';
-import { useGLTF, useCursor } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { InteractiveTVWrapper } from '@/components/Scene/InteractiveTVWrapper';
 import { useSettingsStore, SettingsState } from '@/components/store/useSettingsStore';
+import { DevStatusLabel } from './DevStatusLabel';
+
+// In front of the lower part of the cartridge, inside the cartridge close-up framing.
+const DEV_LABEL_POSITION: [number, number, number] = [0, 0.05, 0.04];
 
 export function NESProps({ viewState }: { viewState: string }) {
     const { scene: nesScene } = useGLTF('/models/nes.glb');
@@ -12,15 +16,7 @@ export function NESProps({ viewState }: { viewState: string }) {
     const clonedNes = React.useMemo(() => nesScene.clone(), [nesScene]);
     const clonedController = React.useMemo(() => controllerScene.clone(), [controllerScene]);
     const clonedCartridge = React.useMemo(() => cartridgeScene.clone(), [cartridgeScene]);
-
-    const setActiveGamePrompt = useSettingsStore((state: SettingsState) => state.setActiveGamePrompt);
-    const activeGamePrompt = useSettingsStore((state: SettingsState) => state.activeGamePrompt);
-    const isGamePromptFading = useSettingsStore((state: SettingsState) => state.isGamePromptFading);
-    const availableGames = useSettingsStore((state: SettingsState) => state.availableGames);
     const selectedGameIndex = useSettingsStore((state: SettingsState) => state.selectedGameIndex);
-
-    const [cartHovered, setCartHovered] = useState(false);
-    useCursor(cartHovered && viewState === 'nes_focus' && !activeGamePrompt && !isGamePromptFading && selectedGameIndex > 0, 'pointer', 'auto');
 
     return (
         <group>
@@ -89,26 +85,12 @@ export function NESProps({ viewState }: { viewState: string }) {
                 angularDamping={1.5}
                 resetDelay={3.00}
             >
+                {/* Display only: the game is still in development, so the cartridge cannot be launched. */}
                 <group>
-                    <primitive
-                        object={clonedCartridge}
-                        scale={0.301}
-                        onPointerEnter={(e: ThreeEvent<PointerEvent>) => {
-                            if (isGamePromptFading) return;
-                            e.stopPropagation();
-                            setCartHovered(true);
-                        }}
-                        onPointerLeave={() => {
-                            setCartHovered(false);
-                        }}
-                        onClick={(e: ThreeEvent<MouseEvent>) => {
-                            e.stopPropagation();
-                            if (isGamePromptFading) return;
-                            if (viewState === 'nes_focus' && !activeGamePrompt && selectedGameIndex > 0) {
-                                setActiveGamePrompt(availableGames[selectedGameIndex]);
-                                setCartHovered(false);
-                            }
-                        }}
+                    <primitive object={clonedCartridge} scale={0.301} />
+                    <DevStatusLabel
+                        isVisible={viewState === 'nes_focus' && selectedGameIndex > 0}
+                        position={DEV_LABEL_POSITION}
                     />
                 </group>
             </InteractiveTVWrapper>

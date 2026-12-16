@@ -1,0 +1,35 @@
+.scanlines {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.28) 0 1px, rgba(0, 0, 0, 0) 1px 3px);
+    animation: flicker 0.12s steps(2) infinite;
+}
+
+/* Light catching the convex glass: high on the left, a faint bounce low on the right */
+.specular {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse 60% 36% at 30% 12%, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.015) 55%, rgba(255, 255, 255, 0) 72%),
+        radial-gradient(ellipse 40% 22% at 76% 92%, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 70%);
+}
+
+/* Bezel + vignette, same maths as the room shader */
+.shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+@keyframes flicker {
+    0% { opacity: 0.9; }
+    100% { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .scanlines { animation: none; }
+}

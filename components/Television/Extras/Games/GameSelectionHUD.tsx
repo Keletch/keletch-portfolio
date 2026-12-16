@@ -2,6 +2,8 @@ import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useFrame, useThree, createPortal, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useSettingsStore, SettingsState } from '@/components/store/useSettingsStore';
+import { drawGhostlyText } from './GamesHelpers';
+import { tNow } from '@/components/i18n/useT';
 
 interface GameSelectionHUDProps {
     viewState: string;
@@ -72,40 +74,8 @@ export function GameSelectionHUD({ viewState }: GameSelectionHUDProps) {
         ctx.globalAlpha = displayOpacity.current;
 
         // ─── Ghostly Text Rendering (CA Effect) ───
-        const renderGhostlyText = (text: string, x: number, y: number, font: string, isHovered: boolean = false) => {
-            ctx.save();
-            ctx.font = font;
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-
-            const jitterX = (Math.random() - 0.5) * (isHovered ? 4 : 2);
-            const jitterY = (Math.random() - 0.5) * (isHovered ? 4 : 2);
-            const caOffset = (2 + (isHovered ? 2 : 0) + Math.sin(time * 12) * 1.5) * premiumGlowIntensity;
-
-            // Pass 1: Red
-            ctx.save();
-            ctx.globalCompositeOperation = 'screen';
-            ctx.fillStyle = 'rgba(255, 0, 0, 0.7)';
-            ctx.fillText(text, x + jitterX - caOffset, y + jitterY);
-            ctx.restore();
-
-            // Pass 2: Cyan
-            ctx.save();
-            ctx.globalCompositeOperation = 'screen';
-            ctx.fillStyle = 'rgba(0, 255, 255, 0.7)';
-            ctx.fillText(text, x + jitterX + caOffset, y + jitterY);
-            ctx.restore();
-
-            // Pass 3: White
-            ctx.save();
-            ctx.shadowBlur = (isHovered ? 25 : 10) * premiumGlowIntensity;
-            ctx.shadowColor = '#ffffff';
-            ctx.fillStyle = '#ffffff';
-            ctx.fillText(text, x + jitterX, y + jitterY);
-            ctx.restore();
-
-            ctx.restore();
-        };
+        const renderGhostlyText = (text: string, x: number, y: number, font: string, isHovered: boolean = false) =>
+            drawGhostlyText(ctx, text, x, y, font, time, premiumGlowIntensity, isHovered);
 
         // ─── Button Rendering ───
         const drawHoloButton = (x: number, y: number, label: string, isHovered: boolean) => {
@@ -167,14 +137,15 @@ export function GameSelectionHUD({ viewState }: GameSelectionHUDProps) {
         const buttonSpacing = 240; 
         
         // 1. Prev Button
-        drawHoloButton(canvasWidth / 2 - buttonSpacing - 120, centerY, '◀ PREV', hoveredBtn === 'left');
+        drawHoloButton(canvasWidth / 2 - buttonSpacing - 120, centerY, tNow('games.prev'), hoveredBtn === 'left');
 
         // 2. Title (Center)
-        const title = availableGames[selectedGameIndex].toUpperCase();
+        // Index 0 is the "select a game" placeholder; game names stay as they are.
+        const title = selectedGameIndex === 0 ? tNow('games.select') : availableGames[selectedGameIndex].toUpperCase();
         renderGhostlyText(title, canvasWidth / 2, centerY, 'bold 64px "Courier New", Courier, monospace');
 
         // 3. Next Button
-        drawHoloButton(canvasWidth / 2 + buttonSpacing + 120, centerY, 'NEXT ▶', hoveredBtn === 'right');
+        drawHoloButton(canvasWidth / 2 + buttonSpacing + 120, centerY, tNow('games.next'), hoveredBtn === 'right');
 
         textureRef.current.needsUpdate = true;
 

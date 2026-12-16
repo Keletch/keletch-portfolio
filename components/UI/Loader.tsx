@@ -1,45 +1,141 @@
 import { useProgress } from '@react-three/drei';
 import { useEffect, useState } from 'react';
+import { CrtFrame } from './CrtFrame';
+import { TvStatic } from './TvStatic';
+import { useT } from '@/components/i18n/useT';
+import styles from './Loader.module.css';
 
 interface LoaderProps {
+    /** The room is uncovered (end of the dead air): start the scene. */
+    onReveal: () => void;
+    /** The channel change is over: unmount the loader. */
     onFinished: () => void;
 }
 
-export function Loader({ onFinished }: LoaderProps) {
-    const { active, progress, item } = useProgress();
+const MIN_BOOT_MS = 2400;
+/** After a language reboot the assets are cached: a short boot is enough. */
+const REBOOT_MIN_BOOT_MS = 1100;
+export const REBOOT_FLAG_KEY = 'keletch-reboot';
+/**
+ * Channel change, after the analog-TV transition model: the outgoing picture
+ * loses sync, a stretch of dead air (snow over black), then the new channel
+ * rolls in and locks. Keep these in sync with Loader.module.css.
+ */
+export const CHANNEL_REVEAL_MS = 480;
+const CHANNEL_TOTAL_MS = 900;
+/** Lets the last letter finish most of its strike before the channel flips. */
+const LAST_STRIKE_SHARE = 0.6;
+const PROGRESS_TICK_MS = 20;
+
+const TITLE = 'KELETCH';
+/** Progress (0-100) at which the first and the last letter ignite. */
+const FIRST_IGNITION = 8;
+const LAST_IGNITION = 100;
+const MAX_LAG_MS = 160;
+const MIN_STRIKE_MS = 460;
+const MAX_STRIKE_MS = 800;
+
+interface Lamp {
+    /** Ignition rank: 0 lights first. */
+    order: number;
+    lagMs: number;
+    strikeMs: number;
+}
+
+/** Placeholder until the client shuffles: nothing is lit yet at that point anyway. */
+const INITIAL_LAMPS: Lamp[] = TITLE.split('').map((_, i) => ({ order: i, lagMs: 0, strikeMs: 600 }));
+
+/**
+ * Each letter is its own lamp: a new random ignition order, lag and flicker
+ * length on every load, so the name never lights up the same way twice.
+ */
+function shuffleLamps(): Lamp[] {
+    const order = TITLE.split('').map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order.map((rank) => ({
+        order: rank,
+        lagMs: Math.round(Math.random() * MAX_LAG_MS),
+        strikeMs: Math.round(MIN_STRIKE_MS + Math.random() * (MAX_STRIKE_MS - MIN_STRIKE_MS)),
+    }));
+}
+
+function ignitionPoint(order: number): number {
+    return FIRST_IGNITION + (order / (TITLE.length - 1)) * (LAST_IGNITION - FIRST_IGNITION);
+}
+
+function isMobileDevice(): boolean {
+    const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent) || window.innerWidth <= 1024;
+}
+
+async function requestFullscreen(): Promise<void> {
+    const elem = document.documentElement as HTMLElement & {
+        webkitRequestFullscreen?: () => Promise<void>;
+        msRequestFullscreen?: () => Promise<void>;
+    };
+    try {
+        if (elem.requestFullscreen) await elem.requestFullscreen();
+        else if (elem.webkitRequestFullscreen) await elem.webkitRequestFullscreen(); /* Safari */
+        else if (elem.msRequestFullscreen) await elem.msRequestFullscreen(); /* IE11 */
+    } catch (err) {
+        // Fullscreen is a nice-to-have: the site still works without it.
+        console.warn('Fullscreen request failed or was denied.', err);
+    }
+}
+
+/**
+ * Boot screen: a CRT tube powering on (dot, horizontal line, raster opening
+ * with a brightness surge). The name doubles as the progress meter: each
+ * letter strikes like a xenon lamp as loading passes its ignition point.
+ * Once ready, an analog channel change hands over to the room, which is
+ * already drawn underneath, so there is never a black gap.
+ */
+export function Loader({ onReveal, onFinished }: LoaderProps) {
+    const t = useT();
+    const { active, progress } = useProgress();
     const [displayedProgress, setDisplayedProgress] = useState(0);
-    const [dots, setDots] = useState('');
     const [minTimeElapsed, setMinTimeElapsed] = useState(false);
     const [isMobile, setIsMobile] = useState(false);
     const [needsManualStart, setNeedsManualStart] = useState(false);
+    const [isSwitching, setIsSwitching] = useState(false);
+    const [lamps, setLamps] = useState<Lamp[]>(INITIAL_LAMPS);
+    const [minBootMs, setMinBootMs] = useState(MIN_BOOT_MS);
 
+    // Client-only setup, after mount so server and client first renders match:
+    // random lamps, and a shorter boot when coming back from a language change
     useEffect(() => {
-        const checkMobile = () => {
-            const userAgent = typeof window.navigator === "undefined" ? "" : navigator.userAgent;
-            const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
-            setIsMobile(mobileRegex.test(userAgent) || window.innerWidth <= 1024);
-        };
-        checkMobile();
-        window.addEventListener('resize', checkMobile);
-        return () => window.removeEventListener('resize', checkMobile);
+        setLamps(shuffleLamps());
+        try {
+            if (sessionStorage.getItem(REBOOT_FLAG_KEY)) {
+                sessionStorage.removeItem(REBOOT_FLAG_KEY);
+                setMinBootMs(REBOOT_MIN_BOOT_MS);
+            }
+        } catch {
+            // Storage blocked (privacy mode): keep the regular boot length
+        }
     }, []);
 
-    // Minimum boot duration for aesthetics
     useEffect(() => {
-        const timer = setTimeout(() => setMinTimeElapsed(true), 2000);
+        const update = () => setIsMobile(isMobileDevice());
+        update();
+        window.addEventListener('resize', update);
+        return () => window.removeEventListener('resize', update);
+    }, []);
+
+    // Minimum boot duration so the power-on can play out
+    useEffect(() => {
+        const timer = setTimeout(() => setMinTimeElapsed(true), minBootMs);
         return () => clearTimeout(timer);
-    }, []);
+    }, [minBootMs]);
 
     // Progress calculation with smooth interpolation
     useEffect(() => {
         const interval = setInterval(() => {
             setDisplayedProgress((old) => {
-                let realTarget = progress;
-
-                if (!active) {
-                    if (realTarget === 0) realTarget = 0;
-                    else if (realTarget === 100) realTarget = 100;
-                }
+                const realTarget = !active && progress === 0 ? 0 : progress;
 
                 let effectiveTarget = realTarget;
                 if (!minTimeElapsed) {
@@ -48,247 +144,92 @@ export function Loader({ onFinished }: LoaderProps) {
                 }
 
                 if (old >= 100 && effectiveTarget >= 100) return 100;
-
-                const diff = effectiveTarget - old;
-                if (diff <= 0) return old;
+                if (effectiveTarget - old <= 0) return old;
 
                 const speed = minTimeElapsed ? 2.0 : 0.5;
                 return Math.min(effectiveTarget, old + speed);
             });
-        }, 20);
+        }, PROGRESS_TICK_MS);
         return () => clearInterval(interval);
     }, [progress, active, minTimeElapsed]);
 
-    useEffect(() => {
-        const interval = setInterval(() => {
-            setDots(d => d.length >= 3 ? '' : d + '.');
-        }, 500);
-        return () => clearInterval(interval);
-    }, []);
+    const isReady = displayedProgress >= 100 && minTimeElapsed;
 
     useEffect(() => {
-        if (displayedProgress >= 100 && minTimeElapsed) {
-            if (isMobile) {
-                setNeedsManualStart(true);
-            } else {
-                const timeout = setTimeout(() => onFinished(), 500);
-                return () => clearTimeout(timeout);
-            }
+        if (!isReady) return;
+        if (isMobile) {
+            setNeedsManualStart(true);
+            return;
         }
-    }, [displayedProgress, minTimeElapsed, onFinished, isMobile]);
+        // Flip as soon as the last letter has mostly settled
+        const lastLamp = lamps.reduce((a, b) => (b.order > a.order ? b : a));
+        const settleMs = lastLamp.lagMs + lastLamp.strikeMs * LAST_STRIKE_SHARE;
+        const timeout = setTimeout(() => setIsSwitching(true), settleMs);
+        return () => clearTimeout(timeout);
+    }, [isReady, isMobile, lamps]);
 
-    const handleManualStart = async () => {
-        if (typeof document !== 'undefined') {
-            const elem = document.documentElement as HTMLElement & {
-                webkitRequestFullscreen?: () => Promise<void>;
-                msRequestFullscreen?: () => Promise<void>;
-            };
-            try {
-                if (elem.requestFullscreen) {
-                    await elem.requestFullscreen();
-                } else if (elem.webkitRequestFullscreen) { /* Safari */
-                    await elem.webkitRequestFullscreen();
-                } else if (elem.msRequestFullscreen) { /* IE11 */
-                    await elem.msRequestFullscreen();
-                }
-            } catch (err) {
-                console.warn("Fullscreen request failed or was denied.", err);
-            }
-        }
-        onFinished();
+    // Channel change: uncover the room after the dead air, unmount at the end
+    useEffect(() => {
+        if (!isSwitching) return;
+        const reveal = setTimeout(onReveal, CHANNEL_REVEAL_MS);
+        const finish = setTimeout(onFinished, CHANNEL_TOTAL_MS);
+        return () => {
+            clearTimeout(reveal);
+            clearTimeout(finish);
+        };
+    }, [isSwitching, onReveal, onFinished]);
+
+    const handleManualStart = () => {
+        // Not awaited: some browsers never settle the request, and the TV must still start
+        void requestFullscreen();
+        setIsSwitching(true);
     };
 
+    const percent = Math.round(displayedProgress);
+
     return (
-        <div style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100vw',
-            height: '100vh',
-            background: '#050505',
-            color: '#4af626',
-            fontFamily: '"Courier New", Courier, monospace',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 9999,
-            pointerEvents: 'all',
-            transition: 'opacity 0.8s ease-out',
-            opacity: displayedProgress >= 100 && !needsManualStart ? 0 : 1,
-            overflow: 'hidden'
-        }}>
-            {/* Screen Container */}
-            <div style={{
-                position: 'relative',
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: '2rem',
-                background: '#111',
-                boxShadow: 'inset 0 0 180px rgba(0,0,0,1)',
-            }}>
-
-                {/* Vignette */}
-                <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: '100%',
-                    background: 'radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,0.6) 100%)',
-                    zIndex: 2,
-                    pointerEvents: 'none'
-                }} />
-
-                {/* Scanlines */}
-                <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: '100%',
-                    background: `linear-gradient(
-                        to bottom,
-                        rgba(255,255,255,0),
-                        rgba(255,255,255,0) 50%,
-                        rgba(0,0,0,0.15) 50%,
-                        rgba(0,0,0,0.15)
-                    )`,
-                    backgroundSize: '100% 4px',
-                    zIndex: 3,
-                    pointerEvents: 'none'
-                }} />
-
-                {/* Flicker layer */}
-                <div style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: '100%',
-                    background: 'rgba(18, 16, 16, 0.05)',
-                    zIndex: 4,
-                    pointerEvents: 'none',
-                    animation: 'loader-flicker 0.15s infinite',
-                }} />
-
-                <style jsx>{`
-                    @keyframes loader-flicker {
-                        0% { opacity: 0.92; }
-                        50% { opacity: 1.0; }
-                        100% { opacity: 0.94; }
-                    }
-                `}</style>
-
-                {/* Content */}
-                <div style={{
-                    width: '100%',
-                    maxWidth: '600px',
-                    textAlign: 'left',
-                    zIndex: 5, // Content below effects
-                    transform: 'perspective(500px) translate3d(0,0,0)',
-                }}>
-                    {/* Header */}
-                    <div style={{
-                        marginBottom: '2rem',
-                        fontSize: '14px',
-                        opacity: 0.7,
-                        letterSpacing: '2px',
-                        borderBottom: '1px solid #4af626',
-                        paddingBottom: '10px'
-                    }}>
-                        KELETCH_OS v2.0 // SYSTEM_BOOT
-                    </div>
-
-                    {/* Main Status */}
-                    <h1 style={{
-                        fontSize: '2rem',
-                        fontWeight: 'bold',
-                        marginBottom: '1.5rem',
-                        textShadow: '0 0 10px rgba(74, 246, 38, 0.5)'
-                    }}>
-                        INITIALIZING REALITY{dots}
+        <div className={`${styles.crt} ${isSwitching ? styles.isSwitching : ''}`} role="status" aria-live="polite">
+            <div className={styles.tube}>
+                <div className={styles.content}>
+                    <h1
+                        className={styles.title}
+                        role="progressbar"
+                        aria-label={TITLE}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={percent}
+                    >
+                        {TITLE.split('').map((letter, i) => {
+                            const lamp = lamps[i];
+                            const isLit = displayedProgress >= ignitionPoint(lamp.order);
+                            return (
+                                <span
+                                    key={i}
+                                    aria-hidden="true"
+                                    className={`${styles.letter} ${isLit ? styles.lit : ''}`}
+                                    style={{
+                                        animationDelay: `${lamp.lagMs}ms`,
+                                        animationDuration: `${lamp.strikeMs}ms`,
+                                    }}
+                                >
+                                    {letter}
+                                </span>
+                            );
+                        })}
                     </h1>
 
-                    {/* Progress Bar Container */}
-                    <div style={{
-                        width: '100%',
-                        height: '24px',
-                        border: '2px solid #4af626',
-                        padding: '2px',
-                        marginBottom: '1rem',
-                        boxShadow: '0 0 15px rgba(74, 246, 38, 0.2)'
-                    }}>
-                        {/* Progress Fill */}
-                        <div style={{
-                            width: `${displayedProgress}%`,
-                            height: '100%',
-                            background: '#4af626',
-                            transition: 'width 0.1s linear',
-                            boxShadow: '0 0 10px rgba(74, 246, 38, 0.5)'
-                        }} />
-                    </div>
-
-                    {/* Stats Row */}
-                    <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        marginBottom: '2rem',
-                        fontSize: '14px'
-                    }}>
-                        <span>STATUS: {displayedProgress >= 100 ? 'READY' : 'LOADING'}</span>
-                        <span>{Math.round(displayedProgress)}%</span>
-                    </div>
-
-                    {needsManualStart ? (
-                        <div style={{ marginTop: '2rem', textAlign: 'center' }}>
-                            <button
-                                onClick={handleManualStart}
-                                style={{
-                                    background: 'transparent',
-                                    border: '2px solid #4af626',
-                                    color: '#4af626',
-                                    padding: '10px 20px',
-                                    fontSize: '18px',
-                                    cursor: 'pointer',
-                                    fontFamily: '"Courier New", Courier, monospace',
-                                    fontWeight: 'bold',
-                                    boxShadow: '0 0 10px rgba(74, 246, 38, 0.4)',
-                                    transition: 'all 0.3s ease'
-                                }}
-                                onMouseOver={(e) => {
-                                    e.currentTarget.style.background = '#4af626';
-                                    e.currentTarget.style.color = '#000';
-                                }}
-                                onMouseOut={(e) => {
-                                    e.currentTarget.style.background = 'transparent';
-                                    e.currentTarget.style.color = '#4af626';
-                                }}
-                            >
-                                [ START EXPERIENCE ]
-                            </button>
-                            <div style={{ fontSize: '11px', marginTop: '10px', opacity: 0.7 }}>
-                                * Best viewed in landscape mode *
-                            </div>
-                        </div>
-                    ) : (
-                        <div style={{
-                            height: '20px',
-                            overflow: 'hidden',
-                            whiteSpace: 'nowrap',
-                            textOverflow: 'ellipsis',
-                            fontSize: '12px',
-                            opacity: 0.8,
-                            color: '#33ff33'
-                        }}>
-                            {item ? `> LOADING: ${item}` : '> WAITING_FOR_STREAM...'}
-                        </div>
+                    {needsManualStart && (
+                        <button type="button" className={styles.power} onClick={handleManualStart}>
+                            {t('loader.play')}
+                        </button>
                     )}
+                    {needsManualStart && <p className={styles.hint}>{t('loader.landscape')}</p>}
                 </div>
             </div>
+            <TvStatic className={styles.static} isActive={isSwitching} />
+            <div className={styles.humBar} aria-hidden="true" />
+            <CrtFrame />
+
         </div>
     );
 }

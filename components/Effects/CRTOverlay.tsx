@@ -208,10 +208,14 @@ export function CRTOverlay() {
     }, []);
 
     useFrame((state) => {
-        // 1. Capture Scene
+        // 1. Capture Scene (Enable Layer 10 for QwertyShot integration)
         state.gl.setRenderTarget(renderTarget);
         state.gl.clear();
+        
+        const oldMask = camera.layers.mask;
+        camera.layers.enable(10);
         state.gl.render(scene, camera);
+        camera.layers.mask = oldMask;
 
         // 2. Render Quad to Screen
         state.gl.setRenderTarget(null);

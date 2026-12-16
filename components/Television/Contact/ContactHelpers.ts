@@ -5,7 +5,13 @@ export { drawBackButton, drawMenuButton, drawTelevisionHeader };
 
 // Mobile screen has different aspect ratio
 // We need to adjust raycasting logic slightly differently than standard 1:1 TVs
-export type HitResult = 'back' | 'menu' | 'link_email' | 'link_linkedin' | 'link_github' | null;
+export const CONTACT_LINK_IDS = ['email', 'linkedin', 'github', 'cv'] as const;
+export type ContactLinkId = (typeof CONTACT_LINK_IDS)[number];
+
+/** Vertical layout of the link list (canvas px from the screen centre). Shared by drawing and hit-testing. */
+export const CONTACT_LINK_LAYOUT = { startY: -90, spacing: 90, halfHeight: 42, halfWidth: 200 } as const;
+
+export type HitResult = 'back' | 'menu' | `link_${ContactLinkId}` | null;
 
 export function checkContactButtonHover(
     uv: THREE.Vector2,
@@ -35,14 +41,11 @@ export function checkContactButtonHover(
         if (distMenu < 30) return 'menu';
     }
 
-    if (dx > -200 && dx < 200) {
-        // startY -70, spacing 110
-        // email: -70 (-120 to -20)
-        // linkedin: 40 (-10 to 90)
-        // github: 150 (100 to 200)
-        if (dy > -120 && dy < -20) return 'link_email';
-        if (dy > -10 && dy < 90) return 'link_linkedin';
-        if (dy > 100 && dy < 200) return 'link_github';
+    const { startY, spacing, halfHeight, halfWidth } = CONTACT_LINK_LAYOUT;
+    if (Math.abs(dx) < halfWidth) {
+        for (let i = 0; i < CONTACT_LINK_IDS.length; i++) {
+            if (Math.abs(dy - (startY + i * spacing)) < halfHeight) return `link_${CONTACT_LINK_IDS[i]}`;
+        }
     }
 
     return null;

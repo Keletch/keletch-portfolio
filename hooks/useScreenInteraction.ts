@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useThree, RootState } from '@react-three/fiber';
+import { RootState } from '@react-three/fiber';
 import * as THREE from 'three';
 
 interface UseScreenInteractionProps {

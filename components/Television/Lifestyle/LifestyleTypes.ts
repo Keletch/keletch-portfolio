@@ -1,3 +1,4 @@
+import type { TelevisionProps } from '../Types';
 
 
 export interface LifestyleProps {
@@ -7,7 +8,7 @@ export interface LifestyleProps {
     rotation?: [number, number, number];
     scale?: number;
     rotationX?: number;
-    theme?: 'classic' | 'toxic' | 'blood' | 'sulfur' | 'toon' | 'mobile' | 'amber' | 'cyan' | 'magenta' | 'terminal' | 'glitch' | 'holo' | 'hacker' | 'noir' | 'velvet' | 'gold';
+    theme?: TelevisionProps['theme'];
     invertY?: boolean;
     gazeOffset?: { x: number; y: number };
     uvRotation?: number;

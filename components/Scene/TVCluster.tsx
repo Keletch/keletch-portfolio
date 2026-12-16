@@ -25,7 +25,10 @@ const DIRTY_SCREENS = ['dirtyTVScreen', 'screen'];
 const TYPICAL_SCREENS = ['typicaltvscreen', 'screen', 'typical_tv_screen', 'tipicaltvscreen'];
 const LOWPOLY_SCREENS = ['screen'];
 
+import { useT } from '@/components/i18n/useT';
+
 export function TVCluster({ viewState, onNavigate, clusterThemes, visionColors, onShelfZoom, onBackToRoom }: TVClusterProps) {
+    const t = useT();
     const themes = clusterThemes || { toon: 'toon', dirty: 'blood', lowpoly: 'classic', typical: 'sulfur' };
     const { scene: tvStandModel } = useGLTF('/models/tvStand.glb');
     const clonedStand = React.useMemo(() => tvStandModel.clone(), [tvStandModel]);
@@ -118,7 +121,7 @@ export function TVCluster({ viewState, onNavigate, clusterThemes, visionColors, 
                     screenNames={TOON_SCREENS}
                     theme={themes.toon as "classic"}
                     invertY={true}
-                    focusedText="Settings"
+                    focusedText={t('section.settings')}
                     isFocused={viewState === 'tv_settings_focus'}
                     showBackButton={true}
                     backButtonPosition={{ x: 200, y: -190 }}
@@ -145,7 +148,7 @@ export function TVCluster({ viewState, onNavigate, clusterThemes, visionColors, 
                     theme={themes.dirty as "blood"}
                     gazeOffset={{ x: 0, y: -0.1 }}
                     invertY={true}
-                    focusedText="Vision"
+                    focusedText={t('section.vision')}
                     isFocused={viewState === 'tv_dirty_focus'}
                     showBackButton={true}
                     backButtonPosition={{ x: 200, y: -190 }}
@@ -172,7 +175,7 @@ export function TVCluster({ viewState, onNavigate, clusterThemes, visionColors, 
                     invertY={true}
                     screenNames={LOWPOLY_SCREENS}
                     theme={themes.lowpoly as "classic"}
-                    focusedText="EXTRAS"
+                    focusedText={t('section.extras').toUpperCase()}
                     isFocused={viewState === 'tv_lowpoly_focus'}
                     showBackButton={true}
                     backButtonPosition={{ x: 200, y: -190 }}
@@ -180,6 +183,9 @@ export function TVCluster({ viewState, onNavigate, clusterThemes, visionColors, 
                     showMenuButton={true}
                     menuButtonPosition={{ x: -200, y: -190 }}
                     onMenuClick={() => onNavigate('shelf_focus')}
+                    // Single category (Games) for now: no arrows to switch categories.
+                    showLeftButton={false}
+                    showRightButton={false}
                     onGamesClick={() => onNavigate('nes_focus')}
                 />
             </InteractiveTVWrapper>
@@ -197,7 +203,7 @@ export function TVCluster({ viewState, onNavigate, clusterThemes, visionColors, 
                     screenNames={TYPICAL_SCREENS}
                     theme={themes.typical as "sulfur"}
                     invertY={true}
-                    focusedText="Lifestyle"
+                    focusedText={t('section.lifestyle')}
                     isFocused={viewState === 'tv_typical_focus' || viewState === 'tv_typical_gallery'}
                     showBackButton={true}
                     backButtonPosition={{ x: 200, y: -190 }}

@@ -23,7 +23,7 @@ export function useTypewriter({ storyContent, enableStoryMode, onStoryEnd }: Use
     // Story sound loading
     useEffect(() => {
         if (enableStoryMode && typeof window !== 'undefined') {
-            const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+            const AudioContextClass = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext!;
             const ctx = new AudioContextClass();
             audioContextRef.current = ctx;
 
@@ -76,7 +76,9 @@ export function useTypewriter({ storyContent, enableStoryMode, onStoryEnd }: Use
                 source.connect(gainNode);
                 gainNode.connect(ctx.destination);
                 source.start(0);
-            } catch (e) { }
+            } catch {
+                // Audio is decorative; a blocked or suspended context is ignored
+            }
         }
     }, [bubblesVolume]);
 

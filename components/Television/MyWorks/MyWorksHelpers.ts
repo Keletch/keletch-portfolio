@@ -1,7 +1,6 @@
 // Helper functions for MyWorks screen rendering
 import * as THREE from 'three';
 import { MYWORKS_BUTTON_CONFIG } from './MyWorksTypes';
-import { PROJECTS } from './MyWorksData';
 
 import {
     drawButtonShockwave,
@@ -29,7 +28,8 @@ export function checkButtonHover(
     isFocused: boolean,
     invertY: boolean,
     galleryState: string,
-    currentProjectIndex: number,
+    /** Info column rectangle (canvas px from centre); clicking it skips typing. */
+    textBounds: { left: number; right: number; top: number; bottom: number },
     showStartButton: boolean,
     showBackButton: boolean,
     showMenuButton: boolean,
@@ -87,128 +87,12 @@ export function checkButtonHover(
 
     // Text box hit detection
     if (galleryState === 'gallery') {
-        const textBoxY = 80;
-        const maxWidth = 380;
-        const padding = 15;
-        const lineHeight = 22;
-
-        const currentProject = PROJECTS[currentProjectIndex];
-        const fullText = `${currentProject.title}\n${currentProject.stack}\n\n${currentProject.desc}`;
-        const numLines = fullText.split('\n').length;
-        const boxHeight = (numLines * lineHeight) + (padding * 2);
-        const totalWidth = maxWidth + (padding * 2);
-        const minX = -totalWidth / 2;
-        const maxX = totalWidth / 2;
-        const minY = textBoxY - padding;
-        const maxY = textBoxY - padding + boxHeight;
-        if (dx > minX && dx < maxX && dy > minY && dy < maxY) {
+        if (dx > textBounds.left && dx < textBounds.right && dy > textBounds.top && dy < textBounds.bottom) {
             return 'text_box';
         }
     }
 
     return null;
-}
-
-// Helper function to wrap text
-export function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
-    const words = text.split(' ');
-    const lines: string[] = [];
-    let currentLine = '';
-
-    for (const word of words) {
-        const testLine = currentLine ? `${currentLine} ${word}` : word;
-        const metrics = ctx.measureText(testLine);
-
-        if (metrics.width > maxWidth && currentLine) {
-            lines.push(currentLine);
-            currentLine = word;
-        } else {
-            currentLine = testLine;
-        }
-    }
-
-    if (currentLine) {
-        lines.push(currentLine);
-    }
-
-    return lines;
-}
-
-// Project info display with typewriter effect
-export function drawProjectInfo(
-    ctx: CanvasRenderingContext2D,
-    w: number,
-    h: number,
-    wrappedLines: string[],
-    fullText: string,
-    waitingForInput: boolean,
-    typingStartTime: number,
-    opacity: number,
-    textColor: string = '#ffffff',
-    highlightColor: string = '#ffffff'
-) {
-    ctx.save();
-
-    const textBoxY = 50;
-    const maxWidth = 380;
-    const lineHeight = 20;
-    const padding = 15;
-
-    ctx.font = `bold 15px "Courier New", monospace`;
-
-    const numLines = wrappedLines.length;
-    const boxHeight = (numLines * lineHeight) + (padding * 2);
-    const totalWidth = maxWidth + (padding * 2);
-
-    // Border with transition opacity
-    const hexToRgb = (hex: string) => {
-        const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-        return result ? {
-            r: parseInt(result[1], 16),
-            g: parseInt(result[2], 16),
-            b: parseInt(result[3], 16)
-        } : null;
-    }
-
-    const highlightRGB = hexToRgb(highlightColor) || { r: 255, g: 255, b: 255 };
-    ctx.strokeStyle = `rgba(${highlightRGB.r}, ${highlightRGB.g}, ${highlightRGB.b}, ${opacity})`;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-totalWidth / 2, textBoxY - padding, totalWidth, boxHeight);
-
-    let charsToShow = 0;
-    if (waitingForInput) {
-        charsToShow = fullText.length;
-    } else {
-        const charSpeed = 0.05;
-        const timeSinceStart = (Date.now() - typingStartTime) / 1000;
-        charsToShow = Math.floor(timeSinceStart / charSpeed);
-    }
-
-    charsToShow = Math.min(charsToShow, fullText.length);
-    const currentVisibleText = fullText.slice(0, charsToShow);
-
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-
-    const visibleLines = currentVisibleText.split('\n');
-    visibleLines.forEach((txt, i) => {
-        const x = -maxWidth / 2;
-        const y = textBoxY + (i * lineHeight);
-
-        // Simple text fill with optional subtle shadow for readability
-        ctx.fillStyle = textColor;
-        ctx.globalAlpha = opacity;
-        ctx.fillText(txt, x, y);
-    });
-
-    ctx.restore();
-
-    return {
-        charsShown: charsToShow,
-        isComplete: charsToShow >= fullText.length,
-        boxHeight: boxHeight,
-        numLines: numLines
-    };
 }
 
 // External link button (Eye icon)

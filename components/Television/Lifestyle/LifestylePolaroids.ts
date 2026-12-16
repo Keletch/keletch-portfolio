@@ -21,7 +21,7 @@ const rawPhotos = [
     { file: 'KirbyRug.avif', title: 'Kirby Rug' },
     { file: 'SomeBeers.avif', title: 'Some Beers' },
     { file: 'LoveNature.avif', title: 'Love Nature' },
-    { file: 'MeAtMty.avif', title: 'Me At Monterrey' },
+    { file: 'MeAtMty.avif', title: 'In the city' },
     { file: 'Museum.avif', title: 'Museum' },
     { file: 'Oreo&Me.avif', title: 'Oreo & Me' },
     { file: 'OreoMe&Rug.avif', title: 'Oreo, Me & Rug' },

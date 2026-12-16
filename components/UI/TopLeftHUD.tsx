@@ -3,6 +3,7 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useFrame, useThree, createPortal, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useT } from '@/components/i18n/useT';
 import { drawHUDRadioIcon, drawHUDVisionIcon, drawHUDAboutMeIcon, drawHUDMyWorksIcon, drawHUDLifestyleIcon, drawHUDExtrasIcon, drawHUDTVIcon } from '../Television/Helpers';
 
 interface TopLeftHUDProps {
@@ -13,6 +14,7 @@ type HUDButton = 'tv' | 'radio' | 'about' | 'works' | 'vision' | 'lifestyle' | '
 
 export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
     const { camera } = useThree();
+    const t = useT();
 
 
     const meshRef = useRef<THREE.Mesh>(null);
@@ -60,13 +62,13 @@ export function TopLeftHUD({ onNavigate }: TopLeftHUDProps) {
 
     const MENU_ITEMS = useMemo(() => [
         { id: 'tv', draw: drawHUDTVIcon, label: '' },
-        { id: 'about', draw: drawHUDAboutMeIcon, state: 'tv_red_focus', label: 'About Me' },
-        { id: 'works', draw: drawHUDMyWorksIcon, state: 'tv_lcd_focus', label: 'My Works' },
-        { id: 'vision', draw: drawHUDVisionIcon, state: 'tv_dirty_focus', label: 'Vision' },
-        { id: 'lifestyle', draw: drawHUDLifestyleIcon, state: 'tv_typical_focus', label: 'Lifestyle' },
-        { id: 'extras', draw: drawHUDExtrasIcon, state: 'tv_lowpoly_focus', label: 'Extras' },
-        { id: 'radio', draw: drawHUDRadioIcon, state: 'radio_focus', label: 'Music' },
-    ] as const, []);
+        { id: 'about', draw: drawHUDAboutMeIcon, state: 'tv_red_focus', label: t('section.about') },
+        { id: 'works', draw: drawHUDMyWorksIcon, state: 'tv_lcd_focus', label: t('section.works') },
+        { id: 'vision', draw: drawHUDVisionIcon, state: 'tv_dirty_focus', label: t('section.vision') },
+        { id: 'lifestyle', draw: drawHUDLifestyleIcon, state: 'tv_typical_focus', label: t('section.lifestyle') },
+        { id: 'extras', draw: drawHUDExtrasIcon, state: 'tv_lowpoly_focus', label: t('section.extras') },
+        { id: 'radio', draw: drawHUDRadioIcon, state: 'radio_focus', label: t('section.music') },
+    ] as const, [t]);
 
     useFrame((state, delta) => {
         if (!ctx) return;

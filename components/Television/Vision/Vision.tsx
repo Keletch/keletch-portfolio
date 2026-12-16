@@ -28,7 +28,8 @@ import {
     updateButtonHoverAnimation,
     VISION_BUTTON_CONFIG
 } from './VisionHelpers';
-import { VISION_STORY } from './VisionData';
+import { VISION_STORY } from '@/components/i18n/translations';
+import { useLanguage } from '@/components/i18n/useT';
 
 const DEFAULT_SCREEN_NAMES = ['screen', 'pantalla', 'display', 'monitor', 'glass', 'vidrio', 'cristal', 'tube', 'lcdscreen', 'lcd_screen', 'redtvscreen', 'dirtytvscreen', 'tipicaltvscreen', 'toontvscreen', 'toontv_screen'];
 
@@ -67,6 +68,8 @@ export default function Vision({
     visionColors
 }: VisionProps) {
     const groupRef = useRef<THREE.Group>(null);
+    const language = useLanguage();
+    const story = VISION_STORY[language];
     const [backButtonHovered, setBackButtonHovered] = useState(false);
     const [menuButtonHovered, setMenuButtonHovered] = useState(false);
     const [playButtonHovered, setPlayButtonHovered] = useState(false);
@@ -94,10 +97,17 @@ export default function Vision({
     }, []);
 
     // Sphere character system (lazy init)
+    // Rebuilt whenever the story changes (language switch or new copy) so the
+    // sphere is always made of the text that is about to be shown
     const sphereCharsRef = useRef<SphereChar[] | null>(null);
+    const sphereStoryRef = useRef(story);
+    if (sphereStoryRef.current !== story) {
+        sphereStoryRef.current = story;
+        sphereCharsRef.current = null;
+    }
     if (sphereCharsRef.current === null && typeof document !== 'undefined') {
         sphereCharsRef.current = buildSphereSystem(
-            VISION_STORY, 0, TEXT_Y, TEXT_MAX_W, TEXT_LINE_H, TEXT_FONT
+            [...story], 0, TEXT_Y, TEXT_MAX_W, TEXT_LINE_H, TEXT_FONT
         );
     }
 
@@ -325,7 +335,7 @@ export default function Vision({
                         if (allReturningDone) {
                             if (storyActive) {
                                 const next = currentParagraph + 1;
-                                if (next < VISION_STORY.length) {
+                                if (next < story.length) {
                                     setCurrentParagraph(next);
                                     activateParagraph(chars, next);
                                     actionStartTimeRef.current = performance.now() / 1000;
@@ -345,7 +355,7 @@ export default function Vision({
 
                     if (visionState === 'showing' && storyActive) {
                         const pulse = 0.4 + Math.sin(time * 3) * 0.3;
-                        const isLast = currentParagraph >= VISION_STORY.length - 1;
+                        const isLast = currentParagraph >= story.length - 1;
                         ctx.globalAlpha = sphereOpacity * pulse;
                         ctx.fillStyle = visionColors?.highlightColor || activeTheme.highlightColor || '#ffffff';
                         if (!isLast) {

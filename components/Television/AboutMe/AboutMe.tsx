@@ -3,7 +3,17 @@ import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
 import { AboutMeProps, ABOUTME_THEME, ABOUTME_BUTTON_CONFIG } from './AboutMeTypes';
 import { THEMES } from '../Types';
-import { drawPixelEye, drawPlayStopButton, drawBackButton, drawMenuButton, drawButtonShockwave, paginateStory, drawNeuralMesh, drawLiquidMetal, drawHyperPulse, drawAudioWaveform, drawOrbitalRings, drawTelevisionHeader } from './AboutMeHelpers';
+import { drawPixelEye, drawPlayStopButton, drawBackButton, drawMenuButton, drawButtonShockwave, paginateStory, drawTelevisionHeader } from './AboutMeHelpers';
+import { drawSiteDeck, drawStackLayers, drawAgentNetwork, drawSpectrum, drawGrowthChart } from './AboutMeFigures';
+
+/** One figure per About Me paragraph (see ABOUT_FIGURES in AboutMeSection). */
+const FIGURE_DRAWERS: Record<string, (ctx: CanvasRenderingContext2D, time: number) => void> = {
+    site_deck: drawSiteDeck,
+    stack_layers: drawStackLayers,
+    agent_network: drawAgentNetwork,
+    spectrum: drawSpectrum,
+    growth_chart: drawGrowthChart,
+};
 import { useSettingsStore } from '@/components/store/useSettingsStore';
 
 interface ThemeOverride {
@@ -305,21 +315,10 @@ export default function AboutMeTV({
                     ctx.save();
                     ctx.globalAlpha = alpha;
 
-                    if (type === 'neural_mesh') {
+                    const drawFigure = type ? FIGURE_DRAWERS[type] : undefined;
+                    if (drawFigure) {
                         ctx.translate(w / 2, h / 2);
-                        drawNeuralMesh(ctx, time);
-                    } else if (type === 'liquid_metal') {
-                        ctx.translate(w / 2, h / 2);
-                        drawLiquidMetal(ctx, time);
-                    } else if (type === 'hyper_pulse') {
-                        ctx.translate(w / 2, h / 2);
-                        drawHyperPulse(ctx, time);
-                    } else if (type === 'audio_waveform') {
-                        ctx.translate(w / 2, h / 2);
-                        drawAudioWaveform(ctx, time);
-                    } else if (type === 'orbital_rings') {
-                        ctx.translate(w / 2, h / 2);
-                        drawOrbitalRings(ctx, time);
+                        drawFigure(ctx, time);
                     } else {
                         // Default Eye
                         const scleraMaxOffsetX = 100;

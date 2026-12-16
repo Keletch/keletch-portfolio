@@ -60,7 +60,9 @@ export default function ExtrasTV({
 
     const [hoveredButton, setHoveredButton] = useState<'back' | 'menu' | 'left' | 'right' | 'games' | null>(null);
 
-    const CATEGORIES = ['Games', 'Visualizer'];
+    // 'Visualizer' (an audio visualizer for the radio) is planned but not built yet,
+    // so it stays out of the list until it exists.
+    const CATEGORIES = ['Games'];
     const [categoryIndex, setCategoryIndex] = useState(0);
 
     const handlePrevCategory = () => {

@@ -1,3 +1,5 @@
+import { localizedPolaroidCaption } from '@/components/i18n/translations';
+import { useLanguageStore } from '@/components/i18n/useLanguageStore';
 import { PolaroidData, getPolaroidImage, ZONES } from './LifestylePolaroids';
 
 const SPAWN_INTERVAL = 3.0; // Seconds between each new polaroid
@@ -398,7 +400,7 @@ function drawSinglePolaroid(
         const textAlpha = (popProgress - 0.5) * 2;
         ctx.globalAlpha = Math.min(ctx.globalAlpha, textAlpha);
 
-        ctx.fillText(p.caption, 0, textY);
+        ctx.fillText(localizedPolaroidCaption(useLanguageStore.getState().language, p.imagePath, p.caption), 0, textY);
     }
 
     ctx.restore();

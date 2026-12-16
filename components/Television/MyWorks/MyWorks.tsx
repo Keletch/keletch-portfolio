@@ -17,11 +17,11 @@ import {
     drawBackButton,
     drawMenuButton,
     drawButtonShockwave,
-    drawProjectInfo,
-    checkButtonHover,
-    wrapText
+    checkButtonHover
 } from './MyWorksHelpers';
-import { drawChaoticIcosahedronVideo, initIcoDeepState, updateIcoDeepState, IcoDeepState } from './MyWorksIcosahedron';
+import { drawProjectMonitor } from './MyWorksMonitor';
+import { buildInfoLines, drawInfoPanel, infoPanelHeight, infoPanelTop, INFO_PANEL, type InfoLine } from './MyWorksInfoPanel';
+import { useLanguage } from '@/components/i18n/useT';
 import { PROJECTS, DEFAULT_SCREEN_NAMES, ZOOM_DURATION, STATIC_DURATION } from './MyWorksData';
 
 export default function MyWorks({
@@ -81,37 +81,24 @@ export default function MyWorks({
         return parseInt(renderedProjectFigure.split('-')[1]);
     }, [renderedProjectFigure, currentProjectIndex]);
  
+    const language = useLanguage();
     const displayedProject = PROJECTS[displayedProjectIndex];
+    const infoLines = useMemo<InfoLine[]>(() => {
+        if (typeof document === 'undefined') return [];
+        const ctx = document.createElement('canvas').getContext('2d');
+        if (!ctx) return [];
+        return buildInfoLines(ctx, displayedProject, displayedProjectIndex, PROJECTS.length, language);
+    }, [displayedProject, displayedProjectIndex, language]);
+    const infoBounds = useMemo(() => {
+        const top = infoPanelTop(infoLines);
+        return { left: INFO_PANEL.left - 12, right: INFO_PANEL.left + INFO_PANEL.width, top, bottom: top + infoPanelHeight(infoLines) };
+    }, [infoLines]);
 
-    const wrappedLines = useMemo(() => {
-        if (typeof document === 'undefined') return { lines: [], fullText: '' };
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return { lines: [], fullText: '' };
-        ctx.font = 'bold 15px "Courier New", monospace';
-        const maxWidth = 380;
-        const rawLines = [
-            displayedProject.title,
-            displayedProject.stack,
-            '',
-            displayedProject.desc
-        ];
-        const result: string[] = [];
-        for (const line of rawLines) {
-            if (!line) result.push('');
-            else result.push(...wrapText(ctx, line, maxWidth));
-        }
-        return {
-            lines: result,
-            fullText: result.join('\n')
-        };
-    }, [displayedProject]);
 
 
 
     const galleryVideosRef = useRef<HTMLVideoElement[]>([]);
     const galleryEnterTime = useRef(0);
-    const icoDeepStateRef = useRef<IcoDeepState>(initIcoDeepState());
 
     const typewriterConfig = useMemo(() => (['dummy']), []);
  
@@ -144,9 +131,6 @@ export default function MyWorks({
 
 
     const exitStartTime = useRef(0);
-    const prevLookAtRef = useRef({ x: 0, y: 0 });
-    const mouseVelRef = useRef({ x: 0, y: 0 });
-    const mouseIcoRef = useRef({ x: 0, y: 0 });
 
     useEffect(() => {
         if (galleryState === 'exiting') {
@@ -156,8 +140,14 @@ export default function MyWorks({
 
 
 
-    // Video Loading Effect (follows displayed project)
+    // Video Loading Effect (follows displayed project).
+    // The video only downloads and plays while this TV is focused; otherwise it
+    // stays paused so it neither costs bandwidth at startup nor decodes off-screen.
     useEffect(() => {
+        if (!isFocused) {
+            galleryVideosRef.current.forEach(vid => vid.pause());
+            return;
+        }
         if (typeof window !== 'undefined') {
             const currentSrc = PROJECTS[displayedProjectIndex].videoSrc;
             const NUM_VIDEOS = 1;
@@ -176,15 +166,15 @@ export default function MyWorks({
 
             // Update video source
             const vid = galleryVideosRef.current[0];
-            if (vid && vid.getAttribute('src') !== currentSrc) {
-                vid.src = currentSrc;
-                const playPromise = vid.play();
-                if (playPromise !== undefined) {
-                    playPromise.catch(() => { });
+            if (vid) {
+                if (vid.getAttribute('src') !== currentSrc) {
+                    vid.src = currentSrc;
                 }
+                // Autoplay may be rejected (muted video should not be); nothing to recover.
+                vid.play().catch(() => { });
             }
         }
-    }, [displayedProjectIndex]);
+    }, [displayedProjectIndex, isFocused]);
 
     // Navigation logic with flicker transitions
     const handleNextProject = () => {
@@ -310,32 +300,6 @@ export default function MyWorks({
 
                 if (!frustum.intersectsObject(screenMeshRef.current)) {
                     return; // Frustum Culling: skip rendering 2D canvas if TV is off-screen
-                }
-            }
-
-            if (galleryState !== 'idle') {
-                const canvas = screenTextureRef.current.image as HTMLCanvasElement;
-                if (canvas) {
-                    const w = canvas.width;
-                    const h = canvas.height;
-
-                    const curX = currentLookAt.current.x * (w / 2);
-                    const curY = (invertY ? currentLookAt.current.y : -currentLookAt.current.y) * (h / 2) + 20;
-
-                    const dx = curX - prevLookAtRef.current.x;
-                    const dy = curY - prevLookAtRef.current.y;
-
-                    const safeDelta = Math.max(0.0001, delta);
-                    mouseVelRef.current.x = mouseVelRef.current.x * 0.5 + (dx / safeDelta) * 0.5;
-                    mouseVelRef.current.y = mouseVelRef.current.y * 0.5 + (dy / safeDelta) * 0.5;
-
-                    mouseVelRef.current.x = Number.isFinite(mouseVelRef.current.x) ? mouseVelRef.current.x : 0;
-                    mouseVelRef.current.y = Number.isFinite(mouseVelRef.current.y) ? mouseVelRef.current.y : 0;
-
-                    prevLookAtRef.current.x = curX;
-                    prevLookAtRef.current.y = curY;
-
-                    updateIcoDeepState(icoDeepStateRef.current, delta, { x: curX, y: curY }, mouseVelRef.current);
                 }
             }
 
@@ -496,38 +460,25 @@ export default function MyWorks({
                 const combinedOpacity = uiSteppedOpacity * projectStepped;
                 if (renderedUI === 'content' && combinedOpacity > 0.01) {
 
-                    const hasVideos = galleryVideosRef.current.length > 0;
-                    if (hasVideos) {
-                        try {
-                            ctx.save();
-                            ctx.translate(w / 2, h / 2);
-
-                            if (invertY) {
-                                ctx.rotate(Math.PI);
-                                ctx.scale(-1, 1);
-                            }
-
-                            // 3D Chaotic Video Icosahedron
-
-                            mouseIcoRef.current.x = currentLookAt.current.x * (w / 2);
-                            mouseIcoRef.current.y = (invertY ? currentLookAt.current.y : -currentLookAt.current.y) * (h / 2) + 20;
-
-                            ctx.translate(0, -20);
-
-                            if (combinedOpacity > 0.1) {
-                                drawChaoticIcosahedronVideo(
-                                    ctx,
-                                    galleryVideosRef.current,
-                                    combinedOpacity,
-                                    icoDeepStateRef.current
-                                );
-                            }
-                            ctx.restore();
-                        } catch {
-                        }
+                    // Monitor shows static until the clip is ready, so it draws even before a video exists.
+                    ctx.save();
+                    ctx.translate(w / 2, h / 2);
+                    if (invertY) {
+                        ctx.rotate(Math.PI);
+                        ctx.scale(-1, 1);
                     }
+                    // CRT channel monitor with the project clip
+                    drawProjectMonitor(
+                        ctx,
+                        galleryVideosRef.current[0],
+                        combinedOpacity,
+                        state.clock.elapsedTime,
+                        screenAspect.current,
+                        { accent: buttonColor }
+                    );
+                    ctx.restore();
 
-                    // OSD: Project info text box
+                    // OSD: project info column (TV-guide style, right of the monitor)
                     ctx.save();
                     ctx.translate(w / 2, h / 2);
                     if (invertY) {
@@ -535,17 +486,13 @@ export default function MyWorks({
                         ctx.scale(-1, 1);
                     }
 
-                    const typingState = drawProjectInfo(
+                    const typingState = drawInfoPanel(
                         ctx,
-                        w,
-                        h,
-                        wrappedLines.lines,
-                        wrappedLines.fullText,
+                        infoLines,
                         waitingForInput,
                         typingStartTime,
                         combinedOpacity,
-                        activeTheme.textColor || '#ffffff',
-                        activeTheme.highlightColor || '#ffffff'
+                        { accent: buttonColor, text: activeTheme.textColor || '#ffffff' }
                     );
 
                     // Sound for typewriter
@@ -659,7 +606,7 @@ export default function MyWorks({
                                 isFocused,
                                 invertY,
                                 galleryState,
-                                currentProjectIndex,
+                                infoBounds,
                                 showStartButton,
                                 showBackButton,
                                 showMenuButton,
@@ -705,7 +652,7 @@ export default function MyWorks({
                                 isFocused,
                                 invertY,
                                 galleryState,
-                                currentProjectIndex,
+                                infoBounds,
                                 showStartButton,
                                 showBackButton,
                                 showMenuButton,
@@ -732,7 +679,8 @@ export default function MyWorks({
                                 handlePrevProject(); // INTERNAL NAV
                             } else if (buttonHit === 'eye') {
                                 e.stopPropagation();
-                                window.open(PROJECTS[currentProjectIndex].link, '_blank');
+                                const projectLink = PROJECTS[currentProjectIndex].link;
+                                if (projectLink) window.open(projectLink, '_blank', 'noopener,noreferrer');
                             } else if (buttonHit === 'text_box') {
                                 e.stopPropagation();
                                 handleOSDClick(); // Skip typing or advance like AboutMe

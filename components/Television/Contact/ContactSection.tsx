@@ -2,6 +2,7 @@
 
 import { InteractiveTVWrapper } from '@/components/Scene/InteractiveTVWrapper';
 import Contact from './Contact';
+import { useT } from '@/components/i18n/useT';
 
 interface ContactSectionProps {
     viewState: string;
@@ -22,6 +23,7 @@ const mobileCtrl = {
 };
 
 export default function ContactSection({ viewState, onNavigate, theme = 'mobile', resetDelay }: ContactSectionProps) {
+    const t = useT();
     return (
         <InteractiveTVWrapper
             tvPosition={{ x: mobileCtrl.pos[0], y: mobileCtrl.pos[1], z: mobileCtrl.pos[2] }}
@@ -47,7 +49,7 @@ export default function ContactSection({ viewState, onNavigate, theme = 'mobile'
                 theme={theme as 'classic'}
                 modelYOffset={0}
                 invertY={true}
-                focusedText="Contact"
+                focusedText={t('section.contact')}
                 isFocused={viewState === 'tv_mobile_focus'}
                 showBackButton={true}
                 onBackClick={() => onNavigate && onNavigate('default')}

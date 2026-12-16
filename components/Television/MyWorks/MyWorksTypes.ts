@@ -1,3 +1,4 @@
+import type { TelevisionProps } from '../Types';
 export interface MyWorksProps {
     modelPath: string;
     screenNames?: string[];
@@ -5,7 +6,7 @@ export interface MyWorksProps {
     rotation?: [number, number, number];
     scale?: number;
     rotationX?: number;
-    theme?: 'classic' | 'toxic' | 'blood' | 'sulfur' | 'toon' | 'mobile';
+    theme?: TelevisionProps['theme'];
     invertY?: boolean;
     gazeOffset?: { x: number; y: number };
     uvRotation?: number;

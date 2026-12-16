@@ -204,3 +204,51 @@ export function drawPortalAnimation(
 
     ctx.restore();
 }
+
+/**
+ * Draws text with the "ghostly" CRT look used across the games UI:
+ * red/cyan chromatic aberration, a small random jitter and a white glow.
+ */
+export function drawGhostlyText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    x: number,
+    y: number,
+    font: string,
+    time: number,
+    glowIntensity: number,
+    isHovered: boolean = false
+): void {
+    ctx.save();
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const jitterX = (Math.random() - 0.5) * (isHovered ? 4 : 2);
+    const jitterY = (Math.random() - 0.5) * (isHovered ? 4 : 2);
+    const caOffset = (2 + (isHovered ? 2 : 0) + Math.sin(time * 12) * 1.5) * glowIntensity;
+
+    // Pass 1: Red
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = 'rgba(255, 0, 0, 0.7)';
+    ctx.fillText(text, x + jitterX - caOffset, y + jitterY);
+    ctx.restore();
+
+    // Pass 2: Cyan
+    ctx.save();
+    ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = 'rgba(0, 255, 255, 0.7)';
+    ctx.fillText(text, x + jitterX + caOffset, y + jitterY);
+    ctx.restore();
+
+    // Pass 3: White
+    ctx.save();
+    ctx.shadowBlur = (isHovered ? 25 : 10) * glowIntensity;
+    ctx.shadowColor = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(text, x + jitterX, y + jitterY);
+    ctx.restore();
+
+    ctx.restore();
+}

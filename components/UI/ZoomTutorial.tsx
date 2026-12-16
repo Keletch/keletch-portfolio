@@ -3,6 +3,7 @@ import { useFrame, useThree, createPortal } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useSettingsStore } from '@/components/store/useSettingsStore';
 import { drawZoomTutorial } from '../Television/Helpers';
+import { tNow } from '@/components/i18n/useT';
 import { useFigureTransition } from '@/hooks/useFigureTransition';
 
 interface ZoomTutorialProps {
@@ -76,7 +77,7 @@ export function ZoomTutorial({ viewState }: ZoomTutorialProps) {
 
         if (effectiveOpacity > 0.01) {
             // Flicker=1.0 because transitionOpacity already has the flicker pattern mixed in
-            drawZoomTutorial(ctx, canvasWidth, canvasHeight, state.clock.elapsedTime, effectiveOpacity, 1.0);
+            drawZoomTutorial(ctx, canvasWidth, canvasHeight, state.clock.elapsedTime, effectiveOpacity, 1.0, tNow('zoom.hint'));
             textureRef.current.needsUpdate = true;
         }
 

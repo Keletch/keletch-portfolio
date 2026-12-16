@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { drawPixelCircle, drawPixelEllipse, drawPixelEye } from './PixelArt';
+
+// Re-exported so existing imports from Helpers keep working.
+export { drawPixelCircle, drawPixelEllipse, drawPixelEye };
 
 // Applies the CRT barrel distortion math so UV hitboxes match the visual render
 export function applyCRTFunction(uv: THREE.Vector2 | { x: number; y: number }, curveIntensity: number): THREE.Vector2 {
@@ -15,50 +19,6 @@ export function applyCRTFunction(uv: THREE.Vector2 | { x: number; y: number }, c
     uy = uy * 0.5 + 0.5;
 
     return new THREE.Vector2(ux, uy);
-}
-
-// Pixel art helpers and drawing functions
-
-export function drawPixelCircle(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    radius: number,
-    pixelSize: number
-) {
-    const steps = Math.ceil(radius / pixelSize) * pixelSize;
-
-    ctx.beginPath();
-    for (let y = -steps; y <= steps; y += pixelSize) {
-        for (let x = -steps; x <= steps; x += pixelSize) {
-            if (x * x + y * y <= radius * radius) {
-                ctx.rect(Math.floor(cx + x), Math.floor(cy + y), pixelSize, pixelSize);
-            }
-        }
-    }
-    ctx.fill();
-}
-
-export function drawPixelEllipse(
-    ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    rx: number,
-    ry: number,
-    pixelSize: number
-) {
-    const stepX = Math.ceil(rx / pixelSize) * pixelSize;
-    const stepY = Math.ceil(ry / pixelSize) * pixelSize;
-
-    ctx.beginPath();
-    for (let y = -stepY; y <= stepY; y += pixelSize) {
-        for (let x = -stepX; x <= stepX; x += pixelSize) {
-            if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) {
-                ctx.rect(Math.floor(cx + x), Math.floor(cy + y), pixelSize, pixelSize);
-            }
-        }
-    }
-    ctx.fill();
 }
 
 export function drawPixelRoundedRect(
@@ -101,40 +61,6 @@ export function tracePixelRoundedRect(
     ctx.arcTo(x, y + height, x, y, radius);
     ctx.arcTo(x, y, x + width, y, radius);
     ctx.closePath();
-}
-
-export function drawPixelEye(
-    ctx: CanvasRenderingContext2D,
-    mousePos: { x: number; y: number },
-    irisColor: string = '#5090ff',
-    lookRange: number = 26,
-    scleraColor: string = '#ffffff',
-    isHologram: boolean = false
-) {
-    const pixelSize = 8;
-
-    const pupilX = mousePos.x * lookRange;
-    const pupilY = -mousePos.y * lookRange;
-
-    ctx.fillStyle = scleraColor;
-    if (isHologram) {
-        ctx.strokeStyle = irisColor;
-        ctx.lineWidth = 2;
-    }
-
-    ctx.shadowBlur = 8;
-    ctx.shadowColor = isHologram ? irisColor : "rgba(255,255,255,0.5)";
-    drawPixelEllipse(ctx, 0, 0, 80, 60, pixelSize);
-    ctx.shadowBlur = 0;
-
-    ctx.fillStyle = irisColor;
-    drawPixelCircle(ctx, pupilX, pupilY, 28, pixelSize);
-
-    ctx.fillStyle = isHologram ? 'rgba(0, 50, 0, 0.8)' : '#000000';
-    drawPixelCircle(ctx, pupilX, pupilY, 12, pixelSize);
-
-    ctx.fillStyle = '#ffffff';
-    drawPixelCircle(ctx, pupilX + 6, pupilY - 6, 6, pixelSize);
 }
 
 export function drawConcentricCircles(
@@ -1389,7 +1315,8 @@ export function drawZoomTutorial(
     h: number,
     time: number,
     opacity: number = 1.0,
-    flicker: number = 1.0
+    flicker: number = 1.0,
+    textStr: string = 'Pinch to adjust the zoom'
 ) {
     if (opacity <= 0.01 || flicker <= 0.01) return;
 
@@ -1399,7 +1326,6 @@ export function drawZoomTutorial(
     const pinchProgress = (Math.sin(steppedTime * 4) + 1) / 2;
     // Balanced size for mobile readability
     ctx.font = 'bold 20px "Courier New", monospace';
-    const textStr = 'Ajusta el zoom con los dedos';
     const textMetrics = ctx.measureText(textStr);
     const boxW = textMetrics.width + 85; 
     const boxH = 64; 

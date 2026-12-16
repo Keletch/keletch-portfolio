@@ -1,3 +1,4 @@
+import { tNow } from '@/components/i18n/useT';
 import { useRef, useState, useEffect } from 'react';
 import { useFrame, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -7,15 +8,17 @@ import { drawPixelEye } from '../Helpers';
 import { useFigureTransition } from '@/hooks/useFigureTransition';
 import { useTVModel } from '@/hooks/useTVModel';
 import { updateButtonHoverAnimation } from '../SharedHelpers';
-import { checkContactButtonHover, drawBackButton, drawMenuButton, drawTelevisionHeader, HitResult } from './ContactHelpers';
+import { checkContactButtonHover, drawBackButton, drawMenuButton, drawTelevisionHeader, HitResult, CONTACT_LINK_LAYOUT, type ContactLinkId } from './ContactHelpers';
 import { useSettingsStore } from '@/components/store/useSettingsStore';
 
 const DEFAULT_SCREEN_NAMES = ['mobileScreen'];
 
-const CONTACT_LINKS = [
+const CONTACT_LINKS: ReadonlyArray<{ id: ContactLinkId; label: string; value: string }> = [
     { id: 'email', label: 'EMAIL:', value: 'aerocha56@gmail.com' },
     { id: 'linkedin', label: 'LINKEDIN:', value: '/in/keletch' },
-    { id: 'github', label: 'GITHUB:', value: '/keletch' }
+    { id: 'github', label: 'GITHUB:', value: '/keletch' },
+    // CV label, value and file depend on the language (see contact.cv* keys).
+    { id: 'cv', label: '', value: '' },
 ];
 
 export default function ContactTV({
@@ -65,7 +68,7 @@ export default function ContactTV({
     const activeTheme = THEMES[theme as keyof typeof THEMES] || THEMES.mobile;
     const buttonColor = activeTheme.highlightColor || '#ffffff';
 
-    const hoverProgressRefs = useRef({ back: 0, menu: 0, email: 0, linkedin: 0, github: 0 });
+    const hoverProgressRefs = useRef({ back: 0, menu: 0, email: 0, linkedin: 0, github: 0, cv: 0 });
 
     const [delayedFocus, setDelayedFocus] = useState(false);
     useEffect(() => {
@@ -98,6 +101,7 @@ export default function ContactTV({
             hoverProgressRefs.current.email = updateButtonHoverAnimation(screenTextureRef.current, 'lnkEmail', hoveredButton === 'link_email', dt * 10);
             hoverProgressRefs.current.linkedin = updateButtonHoverAnimation(screenTextureRef.current, 'lnkLinkedin', hoveredButton === 'link_linkedin', dt * 10);
             hoverProgressRefs.current.github = updateButtonHoverAnimation(screenTextureRef.current, 'lnkGithub', hoveredButton === 'link_github', dt * 10);
+            hoverProgressRefs.current.cv = updateButtonHoverAnimation(screenTextureRef.current, 'lnkCv', hoveredButton === 'link_cv', dt * 10);
         }
 
         if (screenTextureRef.current && groupRef.current) {
@@ -238,24 +242,25 @@ export default function ContactTV({
                     ctx.textBaseline = 'middle';
 
                     const baseTextColor = activeTheme.textColor || '#ffffff';
-                    const linkSpacing = 110;
-                    const startY = -70;
+                    const { spacing: linkSpacing, startY } = CONTACT_LINK_LAYOUT;
 
                     CONTACT_LINKS.forEach((link, idx) => {
                         const linkY = startY + (idx * linkSpacing);
-                        const progress = hoverProgressRefs.current[link.id as 'email' | 'linkedin' | 'github'];
+                        const progress = hoverProgressRefs.current[link.id];
+                        const label = link.id === 'cv' ? tNow('contact.cvLabel') : link.label;
+                        const value = link.id === 'cv' ? tNow('contact.cvValue') : link.value;
 
                         if (progress > 0) {
                             ctx.fillStyle = buttonColor;
-                            const displayText = link.id === 'email' && emailCopied ? '> COPIED! <' : `> ${link.label} <`;
+                            const displayText = link.id === 'email' && emailCopied ? `> ${tNow('contact.copied')} <` : `> ${label} <`;
                             ctx.fillText(displayText, 0, linkY - 14);
-                            ctx.fillText(link.value, 0, linkY + 14);
+                            ctx.fillText(value, 0, linkY + 14);
                         } else {
                             ctx.fillStyle = baseTextColor;
-                            const displayText = link.id === 'email' && emailCopied ? 'COPIED!' : link.label;
+                            const displayText = link.id === 'email' && emailCopied ? tNow('contact.copied') : label;
                             ctx.fillText(displayText, 0, linkY - 14);
                             ctx.globalAlpha = btnBaseAlpha * 0.6;
-                            ctx.fillText(link.value, 0, linkY + 14);
+                            ctx.fillText(value, 0, linkY + 14);
                             ctx.globalAlpha = btnBaseAlpha;
                         }
                     });
@@ -335,8 +340,9 @@ export default function ContactTV({
                                 setEmailCopied(true);
                                 setTimeout(() => setEmailCopied(false), 2000);
                             }
-                            else if (hit === 'link_linkedin') window.open('https://linkedin.com/in/keletch', '_blank');
-                            else if (hit === 'link_github') window.open('https://github.com/keletch', '_blank');
+                            else if (hit === 'link_linkedin') window.open('https://linkedin.com/in/keletch', '_blank', 'noopener,noreferrer');
+                            else if (hit === 'link_github') window.open('https://github.com/keletch', '_blank', 'noopener,noreferrer');
+                            else if (hit === 'link_cv') window.open(tNow('contact.cvFile'), '_blank', 'noopener,noreferrer');
                         }
                     }}
                 />

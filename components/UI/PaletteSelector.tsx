@@ -3,7 +3,46 @@
 import React, { useRef, useMemo, useState, useEffect } from 'react';
 import { useFrame, useThree, createPortal, ThreeEvent } from '@react-three/fiber';
 import * as THREE from 'three';
-import { drawHUDMenuIcon, drawHUDSettingsGear, drawHUDResetIcon, drawHUDLetterIcon, drawHUDFullscreenIcon } from '../Television/Helpers';
+import { drawHUDMenuIcon, drawHUDSettingsGear, drawHUDResetIcon, drawHUDLetterIcon, drawHUDFullscreenIcon, applyRetroButtonEffect } from '../Television/Helpers';
+import { useLanguageStore } from '@/components/i18n/useLanguageStore';
+
+type HudButton = 'lang' | 'menu' | 'settings' | 'reset' | 'letter' | 'expand';
+const HUD_BUTTONS: HudButton[] = ['lang', 'menu', 'settings', 'reset', 'letter', 'expand'];
+
+/**
+ * Language button: a solid globe with its meridian and parallels cut out,
+ * drawn like the other HUD icons (filled shape plus transparent seams).
+ */
+function drawHUDLanguageIcon(ctx: CanvasRenderingContext2D, x: number, y: number, hoverProgress: number) {
+    applyRetroButtonEffect(ctx, x, y, hoverProgress, '#ffffff', (cx, cy, c) => {
+        const r = 9.5;
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.strokeStyle = 'rgba(0,0,0,1)';
+        ctx.lineWidth = 1.6;
+        // Central meridian (an ellipse) and vertical axis
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, r * 0.42, r - 0.6, 0, 0, Math.PI * 2);
+        ctx.moveTo(cx, cy - r);
+        ctx.lineTo(cx, cy + r);
+        // Equator and two parallels
+        ctx.moveTo(cx - r, cy);
+        ctx.lineTo(cx + r, cy);
+        const parallel = r * 0.52;
+        const halfChord = Math.sqrt(r * r - parallel * parallel);
+        ctx.moveTo(cx - halfChord, cy - parallel);
+        ctx.lineTo(cx + halfChord, cy - parallel);
+        ctx.moveTo(cx - halfChord, cy + parallel);
+        ctx.lineTo(cx + halfChord, cy + parallel);
+        ctx.stroke();
+        ctx.restore();
+    });
+}
 
 interface PaletteSelectorProps {
     current: string;
@@ -21,8 +60,9 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
     const meshRef = useRef<THREE.Mesh>(null);
     const textureRef = useRef<THREE.CanvasTexture | null>(null);
 
-    const [hoveredBtn, setHoveredBtn] = useState<'menu' | 'settings' | 'reset' | 'letter' | 'expand' | null>(null);
-    const hoverProgressTheme = useRef({ menu: 0, settings: 0, reset: 0, letter: 0, expand: 0 });
+    const [hoveredBtn, setHoveredBtn] = useState<HudButton | null>(null);
+    const hoverProgressTheme = useRef<Record<HudButton, number>>({ lang: 0, menu: 0, settings: 0, reset: 0, letter: 0, expand: 0 });
+    const toggleLanguage = useLanguageStore((state) => state.toggleLanguage);
     const [isMobile, setIsMobile] = useState(false);
     useEffect(() => {
         const handleResize = () => setIsMobile(window.innerWidth <= 1024);
@@ -31,7 +71,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         return () => window.removeEventListener('resize', handleResize);
     }, []);
 
-    const canvasWidth = 256;
+    const canvasWidth = 296;
     const canvasHeight = 64;
 
     const { canvas, ctx } = useMemo(() => {
@@ -57,8 +97,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         if (!ctx || !textureRef.current) return;
 
         // Hover animations
-        ['menu', 'settings', 'reset', 'letter', 'expand'].forEach(key => {
-            const k = key as 'menu' | 'settings' | 'reset' | 'letter' | 'expand';
+        HUD_BUTTONS.forEach(k => {
             if (hoveredBtn === k) {
                 hoverProgressTheme.current[k] = Math.min(1.0, hoverProgressTheme.current[k] + delta * 5);
             } else {
@@ -77,8 +116,10 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         const resetX = canvasWidth - 110;
         const letterX = canvasWidth - 150;
         const menuX = canvasWidth - 190;
+        const langX = canvasWidth - 230;
         const btnY = canvasHeight / 2;
 
+        drawHUDLanguageIcon(ctx, langX, btnY, hoverProgressTheme.current.lang);
         drawHUDMenuIcon(ctx, menuX, btnY, hoverProgressTheme.current.menu, '#ffffff');
         drawHUDLetterIcon(ctx, letterX, btnY, hoverProgressTheme.current.letter, '#ffffff');
         drawHUDResetIcon(ctx, resetX, btnY, hoverProgressTheme.current.reset, '#ffffff');
@@ -121,6 +162,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         const resetHit = px > canvasWidth - 130 && px < canvasWidth - 90;
         const letterHit = px > canvasWidth - 170 && px < canvasWidth - 130;
         const menuHit = px > canvasWidth - 210 && px < canvasWidth - 170;
+        const langHit = px > canvasWidth - 250 && px < canvasWidth - 210;
 
         const verticalHit = py > 10 && py < canvasHeight - 10;
 
@@ -129,6 +171,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         if (resetHit && verticalHit) return 'reset';
         if (letterHit && verticalHit) return 'letter';
         if (menuHit && verticalHit) return 'menu';
+        if (langHit && verticalHit) return 'lang';
         return null;
     };
 
@@ -137,7 +180,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         if (hit) {
             e.stopPropagation();
             if (hoveredBtn !== hit) {
-                setHoveredBtn(hit as 'settings' | 'reset' | 'letter' | 'menu' | 'expand');
+                setHoveredBtn(hit);
                 document.body.style.cursor = 'pointer';
             }
         } else {
@@ -183,6 +226,7 @@ export function PaletteSelector({ onMenuSelect, onSettingsSelect, onResetSelect,
         else if (hit === 'reset' && onResetSelect) onResetSelect();
         else if (hit === 'letter' && onContactSelect) onContactSelect();
         else if (hit === 'menu') onMenuSelect();
+        else if (hit === 'lang') toggleLanguage();
     };
 
     return createPortal(

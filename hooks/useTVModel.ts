@@ -67,7 +67,7 @@ export function useTVModel({ modelPath, screenNames, rotationX, modelYOffset, uv
                 } else {
                     // PSX-style filtering for non-screen meshes
                     if (child.material) {
-                        const processMaterial = (mat: any) => {
+                        const processMaterial = (mat: THREE.Material & { map?: THREE.Texture | null; flatShading?: boolean }) => {
                             if (mat.map) {
                                 mat.map.minFilter = THREE.NearestFilter;
                                 mat.map.magFilter = THREE.NearestFilter;

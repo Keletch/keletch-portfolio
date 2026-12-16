@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Canvas, ThreeEvent, events } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import * as THREE from 'three';
@@ -21,14 +21,15 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { AdjustableModel } from '@/components/Debug/AdjustableModel';
 import { LuckyCat } from '@/components/Props/LuckyCat';
 import { RoomFloor } from '@/components/Scene/RoomFloor';
+import type { FloorSpec } from '@/components/Scene/floors';
+import { useT } from '@/components/i18n/useT';
+import { THEMES as TV_THEMES } from '@/components/Television/Types';
 import { PaletteSelector } from '@/components/UI/PaletteSelector';
 import { TopLeftHUD } from '@/components/UI/TopLeftHUD';
 import { ZoomTutorial } from '@/components/UI/ZoomTutorial';
 import { useSettingsStore } from '@/components/store/useSettingsStore';
 import { ResettableRigidBody } from '@/components/Scene/ResettableRigidBody';
-import { GamePromptOverlay } from '@/components/Television/Extras/Games/GamePromptOverlay';
 import { GameSelectionHUD } from '@/components/Television/Extras/Games/GameSelectionHUD';
-import QwertyShotScene from '@/components/Television/Extras/Games/QwertyShot/QwertyShotScene';
 import { useFrame, useThree } from '@react-three/fiber';
 
 RectAreaLightUniformsLib.init();
@@ -151,16 +152,10 @@ const GOLD_COLORS: ThemeColors = {
     textColor: '#ffd700', highlightColor: '#ffaa00'
 };
 
-// Vision TV unique palette
-const VISION_ORIGINAL_COLORS: ThemeColors = {
-    bgColor: '#200000', baseColor: 'rgba(60, 0, 0, 0.3)', glowCenter: 'rgba(255, 0, 0, 0.1)',
-    vignetteColor: 'rgba(20, 0, 0, 0.95)', irisColor: '#ff4444', scleraColor: '#ffffff',
-    textColor: '#ffffff', highlightColor: '#ff4444'
-};
 
 
 const PALETTE_CONFIGS: Record<PaletteId, {
-    floor: { texture: string; overlay1: string; overlay2: string };
+    floor: FloorSpec;
     cluster: { toon: string; dirty: string; lowpoly: string; typical: string };
     mobile: string;
     radio: { accent: string; theme: ThemeColors } | undefined;
@@ -168,17 +163,20 @@ const PALETTE_CONFIGS: Record<PaletteId, {
     myWorks: string | undefined;
     vision: ThemeColors | undefined;
 }> = {
+    // Main theme: one worn VHS tape. Muted phosphor amber, teal, dusty rose and
+    // paper cream over an 80s checker linoleum floor. Every other theme gets
+    // its own floor drawn in code (see components/Scene/floors).
     current: {
-        floor: { texture: '/textures/weirdPattern3.avif', overlay1: '#ff0000', overlay2: '#0000ff' },
-        cluster: { toon: 'toon', dirty: 'blood', lowpoly: 'classic', typical: 'sulfur' },
-        mobile: 'mobile',
-        radio: undefined,
-        aboutMe: undefined,
-        myWorks: undefined,
-        vision: VISION_ORIGINAL_COLORS
+        floor: { pattern: 'checker', base: '#1b1714', accent: '#6f6352', line: '#0d0b09' },
+        cluster: { toon: 'cream', dirty: 'rewind', lowpoly: 'tracking', typical: 'dub' },
+        mobile: 'rewind',
+        radio: { accent: '#e8a557', theme: TV_THEMES.rewind },
+        aboutMe: TV_THEMES.dub,
+        myWorks: 'tracking',
+        vision: TV_THEMES.rewind
     },
     A: {
-        floor: { texture: '/textures/blackConcrete.avif', overlay1: '#ff8800', overlay2: '#ff6600' },
+        floor: { pattern: 'woodPlanks', base: '#3a2414', accent: '#6b4422', line: '#140a04' },
         cluster: { toon: 'amber', dirty: 'amber', lowpoly: 'amber', typical: 'amber' },
         mobile: 'amber',
         radio: { accent: '#ffaa44', theme: AMBER_COLORS },
@@ -187,7 +185,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
         vision: undefined
     },
     B: {
-        floor: { texture: '/textures/concreteTexture.avif', overlay1: '#00eeff', overlay2: '#00bbcc' },
+        floor: { pattern: 'arcadeCarpet', base: '#0e0b24', accent: '#1fd2e6', line: '#e0359a', glow: '#f2e14c' },
         cluster: { toon: 'cyan', dirty: 'magenta', lowpoly: 'cyan', typical: 'magenta' },
         mobile: 'cyan',
         radio: { accent: '#00eeff', theme: CYAN_COLORS },
@@ -196,7 +194,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
         vision: undefined
     },
     C: {
-        floor: { texture: '/textures/otherConcrete.avif', overlay1: '#00ff44', overlay2: '#00cc33' },
+        floor: { pattern: 'rubberStuds', base: '#1a231c', accent: '#2b3a2e', line: '#0b100c' },
         cluster: { toon: 'terminal', dirty: 'terminal', lowpoly: 'terminal', typical: 'terminal' },
         mobile: 'terminal',
         radio: { accent: '#00ff44', theme: TERMINAL_COLORS },
@@ -205,7 +203,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
         vision: undefined
     },
     D: {
-        floor: { texture: '/textures/glitchy.avif', overlay1: '#ff0000', overlay2: '#550000' },
+        floor: { pattern: 'glitchTiles', base: '#120c0c', accent: '#4a1214', line: '#ff2030', glow: '#00e5ff' },
         cluster: { toon: 'glitch', dirty: 'blood', lowpoly: 'glitch', typical: 'blood' },
         mobile: 'glitch',
         radio: { accent: '#ff0000', theme: GLITCH_COLORS },
@@ -215,7 +213,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
     },
 
     E: {
-        floor: { texture: '/textures/thisOned.avif', overlay1: '#ffcc00', overlay2: '#ffaa00' },
+        floor: { pattern: 'decoMarble', base: '#141210', accent: '#6e665a', line: '#c9982f' },
         cluster: { toon: 'gold', dirty: 'gold', lowpoly: 'gold', typical: 'gold' },
         mobile: 'gold',
         radio: { accent: '#ffcc00', theme: GOLD_COLORS },
@@ -225,7 +223,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
     },
 
     F: {
-        floor: { texture: '/textures/metalicHoloUVFloor.avif', overlay1: '#ff00ff', overlay2: '#00ffff' },
+        floor: { pattern: 'holoPlate', base: '#2a2834', accent: '#5a5868', line: '#ff4fd8', glow: '#3ff2ff' },
         cluster: { toon: 'holo', dirty: 'holo', lowpoly: 'holo', typical: 'holo' },
         mobile: 'holo',
         radio: { accent: '#ff00ff', theme: HOLO_COLORS },
@@ -234,7 +232,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
         vision: undefined
     },
     G: {
-        floor: { texture: '/textures/weirdPattern2.avif', overlay1: '#00ff00', overlay2: '#003300' },
+        floor: { pattern: 'serverPanels', base: '#2c332c', accent: '#1a201a', line: '#050705', glow: '#00ff41' },
         cluster: { toon: 'hacker', dirty: 'hacker', lowpoly: 'hacker', typical: 'hacker' },
         mobile: 'hacker',
         radio: { accent: '#00ff00', theme: HACKER_COLORS },
@@ -243,7 +241,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
         vision: undefined
     },
     H: {
-        floor: { texture: '/textures/another.avif', overlay1: '#ffffff', overlay2: '#888888' },
+        floor: { pattern: 'octagonMosaic', base: '#9a978f', accent: '#121212', line: '#3a3835' },
         cluster: { toon: 'noir', dirty: 'noir', lowpoly: 'noir', typical: 'noir' },
         mobile: 'noir',
         radio: { accent: '#ffffff', theme: NOIR_COLORS },
@@ -252,7 +250,7 @@ const PALETTE_CONFIGS: Record<PaletteId, {
         vision: undefined
     },
     I: {
-        floor: { texture: '/textures/thisOne.avif', overlay1: '#ffcc00', overlay2: '#ff00ff' },
+        floor: { pattern: 'velvetCarpet', base: '#2c0a2a', accent: '#4a1640', line: '#c8a050' },
         cluster: { toon: 'velvet', dirty: 'velvet', lowpoly: 'velvet', typical: 'velvet' },
         mobile: 'velvet',
         radio: { accent: '#ffcc00', theme: VELVET_COLORS },
@@ -282,8 +280,7 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
     const pendingCameraSettle = useRef<boolean | null>(null);
     const isGamePromptFading = useSettingsStore(state => state.isGamePromptFading);
     const activeGame = useSettingsStore(state => state.activeGame);
-    const setActiveGame = useSettingsStore(state => state.setActiveGame);
- 
+
 
     const bufferedSetViewState = (target: ViewState, settle?: boolean) => {
         const promptActive = useSettingsStore.getState().activeGamePrompt !== null;
@@ -329,19 +326,12 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
     }, []);
 
     const setGlobalResetTrigger = useSettingsStore(state => state.setGlobalResetTrigger);
- 
-    const handleQwertyExit = useCallback(() => {
-        import('@/components/Television/Extras/Games/QwertyShot/QwertyShotSound').then(m => m.stopMusic());
-        setActiveGame(null);
-        setViewState('default');
-        setShouldPausePhysics(false);
-        setGlobalResetTrigger(Date.now());
-    }, [setActiveGame, setViewState, setShouldPausePhysics, setGlobalResetTrigger]);
 
     const paletteConfig = PALETTE_CONFIGS[palette];
 
     const rectLightRef = useRef<THREE.RectAreaLight>(null);
     const settings = useSettingsStore();
+    const t = useT();
 
     // View navigation
     const handleZoom = (e: ThreeEvent<MouseEvent>, targetState: ViewState) => {
@@ -502,14 +492,11 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
                     <pointLight position={[5.0, 2.0, 2.0]} intensity={30} distance={8} decay={2} color="#ffc485" />
                     {/* Game Launch Prompt & Selection HUDs*/}
                     <CinematicLighting />
-                    <GamePromptOverlay />
                     <GameSelectionHUD viewState={viewState} />
 
                     <Physics gravity={[0, settings.gravityY, 0]} numSolverIterations={12} paused={!isPhysicsActive || shouldPausePhysics}>
                         <RoomFloor
-                            texturePath={paletteConfig.floor.texture}
-                            overlayColor1={paletteConfig.floor.overlay1}
-                            overlayColor2={paletteConfig.floor.overlay2}
+                            spec={paletteConfig.floor}
                         />
 
                         <TVCluster viewState={viewState} onNavigate={(st: string) => bufferedSetViewState(st as ViewState, false)} clusterThemes={paletteConfig.cluster} visionColors={paletteConfig.vision} onShelfZoom={(e) => handleZoom(e, 'shelf_focus')} onBackToRoom={() => bufferedSetViewState('default', true)} />
@@ -554,35 +541,35 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
 
                         <AdjustableModel
                             modelPath="/models/b1.glb" initialPos={book1Ctrl.pos} initialRot={book1Ctrl.rot} initialScale={book1Ctrl.scale} initialColliderSize={book1Ctrl.size} initialColliderOffset={book1Ctrl.offset}
-                            onClick={(e) => handleZoom(e, 'tv_red_focus')} label="About me"
+                            onClick={(e) => handleZoom(e, 'tv_red_focus')} label={t('section.about')}
                             labelConfig={{ position: [-1.95, 0.98, 0.42], rotation: [0, 0.00, 0], fontSize: 0.1, color: '#ffffff' }}
                             isInteractive={viewState === 'shelf_focus' && isCameraSettled}
                             resetDelay={0.75}
                         />
                         <AdjustableModel
                             modelPath="/models/b2.glb" initialPos={book2Ctrl.pos} initialScale={book2Ctrl.scale} initialColliderSize={book2Ctrl.size} initialColliderOffset={book2Ctrl.offset}
-                            onClick={(e) => handleZoom(e, 'tv_lcd_focus')} label="My Works"
+                            onClick={(e) => handleZoom(e, 'tv_lcd_focus')} label={t('section.works')}
                             labelConfig={{ position: [-1.85, 1.05, 0.43], rotation: [0, 0.00, 0], fontSize: 0.12, color: '#ffffff' }}
                             isInteractive={viewState === 'shelf_focus' && isCameraSettled}
                             resetDelay={0.90}
                         />
                         <AdjustableModel
                             modelPath="/models/b3.glb" initialPos={book3Ctrl.pos} initialScale={book3Ctrl.scale} initialColliderSize={book3Ctrl.size} initialColliderOffset={book3Ctrl.offset}
-                            onClick={(e) => handleZoom(e, 'tv_dirty_focus')} label="Vision"
+                            onClick={(e) => handleZoom(e, 'tv_dirty_focus')} label={t('section.vision')}
                             labelConfig={{ position: [-1.69, 0.90, 0.43], rotation: [0, 0.00, 0], fontSize: 0.12, color: '#ffffff' }}
                             isInteractive={viewState === 'shelf_focus' && isCameraSettled}
                             resetDelay={1.05}
                         />
                         <AdjustableModel
                             modelPath="/models/b4.glb" initialPos={book4Ctrl.pos} initialScale={book4Ctrl.scale} initialColliderSize={book4Ctrl.size} initialColliderOffset={book4Ctrl.offset}
-                            onClick={(e) => handleZoom(e, 'tv_typical_focus')} label="Lifestyle"
+                            onClick={(e) => handleZoom(e, 'tv_typical_focus')} label={t('section.lifestyle')}
                             labelConfig={{ position: [-1.54, 0.91, 0.43], rotation: [0, 0.00, 0], fontSize: 0.12, color: '#ffffff' }}
                             isInteractive={viewState === 'shelf_focus' && isCameraSettled}
                             resetDelay={1.20}
                         />
                         <AdjustableModel
                             modelPath="/models/b5.glb" initialPos={book5Ctrl.pos} initialScale={book5Ctrl.scale} initialColliderSize={book5Ctrl.size} initialColliderOffset={book5Ctrl.offset}
-                            onClick={(e) => handleZoom(e, 'tv_lowpoly_focus')} label="Extras"
+                            onClick={(e) => handleZoom(e, 'tv_lowpoly_focus')} label={t('section.extras')}
                             labelConfig={{ position: [-1.39, 0.93, 0.41], rotation: [0, 0.00, 0], fontSize: 0.12, color: '#ffffff' }}
                             isInteractive={viewState === 'shelf_focus' && isCameraSettled}
                             resetDelay={1.35}
@@ -614,9 +601,7 @@ export default function TVScene({ isLoaded }: TVSceneProps) {
                         </>
                     )}
 
-                    {activeGame === 'QWERTYSHOOT' && (
-                        <QwertyShotScene onExit={handleQwertyExit} />
-                    )}
+                    {/* QwertyShoot is in development: its scene is not mounted (cartridge is display-only). */}
 
                     {/* CRT always stays active */}
                     <CRTOverlay />
