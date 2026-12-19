@@ -3,8 +3,6 @@ import type { Language } from './useLanguageStore';
 // English is the source language. Spanish must define every key (enforced by the type below).
 const en = {
     // Loader (CRT power-on)
-    'loader.play': 'POWER ON',
-    'loader.landscape': 'BEST VIEWED IN LANDSCAPE',
 
     // Orientation warning
     'orientation.title': 'ROTATE YOUR DEVICE',
@@ -69,8 +67,6 @@ const en = {
 export type TranslationKey = keyof typeof en;
 
 const es: Record<TranslationKey, string> = {
-    'loader.play': 'ENCENDER',
-    'loader.landscape': 'MEJOR EN HORIZONTAL',
 
     'orientation.title': 'GIRA TU DISPOSITIVO',
     'orientation.body': 'Esta experiencia 3D está hecha para verse en horizontal.',

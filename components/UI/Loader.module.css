@@ -59,35 +59,6 @@
     animation-fill-mode: both;
 }
 
-.power {
-    margin-top: 28px;
-    padding: 10px 26px;
-    background: transparent;
-    color: #fff;
-    font: inherit;
-    font-size: 15px;
-    font-weight: 700;
-    letter-spacing: 0.25em;
-    border: 1px solid rgba(255, 255, 255, 0.7);
-    box-shadow: -2px 0 rgba(255, 0, 60, 0.5), 2px 0 rgba(0, 255, 255, 0.5);
-    text-shadow: -1px 0 rgba(255, 0, 60, 0.6), 1px 0 rgba(0, 255, 255, 0.6);
-    cursor: pointer;
-    animation: breathe 2s ease-in-out infinite;
-}
-.power:hover,
-.power:focus-visible {
-    background: #fff;
-    color: #000;
-    text-shadow: none;
-    outline: none;
-}
-.hint {
-    margin: 12px 0 0;
-    font-size: 11px;
-    letter-spacing: 0.15em;
-    opacity: 0.45;
-}
-
 /* The dot of light a CRT leaves behind for a moment after switching off */
 .afterglow {
     position: absolute;
@@ -220,15 +191,11 @@
     95% { transform: translate(-1px, 0); }
     96% { transform: translate(0, 0); }
 }
-@keyframes breathe {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.6; }
-}
 @keyframes fade {
     to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .tube, .content, .title, .power, .letter.lit { animation: none; }
+    .tube, .content, .title, .letter.lit { animation: none; }
     .crt.isOff .tube { animation: fade 750ms linear forwards; }
     .crt.isOff .afterglow { animation: none; }
     /* Plain crossfade instead of rolling and snow */

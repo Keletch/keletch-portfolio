@@ -1,7 +1,8 @@
 /*
  * The incoming channel: the room rolls in from below with horizontal-hold
  * shudder and settles as vertical sync locks. Starts when the loader's dead
- * air ends (Loader.tsx: CHANNEL_REVEAL_MS) and lasts the remaining 420ms.
+ * air ends (Loader.tsx: CHANNEL_REVEAL_MS); the loader unmounts when it ends
+ * (page.tsx listens for animationend).
  */
 .tuneIn {
     animation: sync-lock 420ms linear;

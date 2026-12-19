@@ -2,14 +2,14 @@ import { useProgress } from '@react-three/drei';
 import { useEffect, useState } from 'react';
 import { CrtFrame } from './CrtFrame';
 import { TvStatic } from './TvStatic';
-import { useT } from '@/components/i18n/useT';
 import styles from './Loader.module.css';
 
 interface LoaderProps {
-    /** The room is uncovered (end of the dead air): start the scene. */
+    /**
+     * The dead air is over: the room starts rolling in underneath. The page
+     * unmounts the loader once that roll-in has finished.
+     */
     onReveal: () => void;
-    /** The channel change is over: unmount the loader. */
-    onFinished: () => void;
 }
 
 const MIN_BOOT_MS = 2400;
@@ -22,7 +22,6 @@ export const REBOOT_FLAG_KEY = 'keletch-reboot';
  * rolls in and locks. Keep these in sync with Loader.module.css.
  */
 export const CHANNEL_REVEAL_MS = 480;
-const CHANNEL_TOTAL_MS = 900;
 /** Lets the last letter finish most of its strike before the channel flips. */
 const LAST_STRIKE_SHARE = 0.6;
 const PROGRESS_TICK_MS = 20;
@@ -66,26 +65,6 @@ function ignitionPoint(order: number): number {
     return FIRST_IGNITION + (order / (TITLE.length - 1)) * (LAST_IGNITION - FIRST_IGNITION);
 }
 
-function isMobileDevice(): boolean {
-    const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(userAgent) || window.innerWidth <= 1024;
-}
-
-async function requestFullscreen(): Promise<void> {
-    const elem = document.documentElement as HTMLElement & {
-        webkitRequestFullscreen?: () => Promise<void>;
-        msRequestFullscreen?: () => Promise<void>;
-    };
-    try {
-        if (elem.requestFullscreen) await elem.requestFullscreen();
-        else if (elem.webkitRequestFullscreen) await elem.webkitRequestFullscreen(); /* Safari */
-        else if (elem.msRequestFullscreen) await elem.msRequestFullscreen(); /* IE11 */
-    } catch (err) {
-        // Fullscreen is a nice-to-have: the site still works without it.
-        console.warn('Fullscreen request failed or was denied.', err);
-    }
-}
-
 /**
  * Boot screen: a CRT tube powering on (dot, horizontal line, raster opening
  * with a brightness surge). The name doubles as the progress meter: each
@@ -93,13 +72,10 @@ async function requestFullscreen(): Promise<void> {
  * Once ready, an analog channel change hands over to the room, which is
  * already drawn underneath, so there is never a black gap.
  */
-export function Loader({ onReveal, onFinished }: LoaderProps) {
-    const t = useT();
+export function Loader({ onReveal }: LoaderProps) {
     const { active, progress } = useProgress();
     const [displayedProgress, setDisplayedProgress] = useState(0);
     const [minTimeElapsed, setMinTimeElapsed] = useState(false);
-    const [isMobile, setIsMobile] = useState(false);
-    const [needsManualStart, setNeedsManualStart] = useState(false);
     const [isSwitching, setIsSwitching] = useState(false);
     const [lamps, setLamps] = useState<Lamp[]>(INITIAL_LAMPS);
     const [minBootMs, setMinBootMs] = useState(MIN_BOOT_MS);
@@ -116,13 +92,6 @@ export function Loader({ onReveal, onFinished }: LoaderProps) {
         } catch {
             // Storage blocked (privacy mode): keep the regular boot length
         }
-    }, []);
-
-    useEffect(() => {
-        const update = () => setIsMobile(isMobileDevice());
-        update();
-        window.addEventListener('resize', update);
-        return () => window.removeEventListener('resize', update);
     }, []);
 
     // Minimum boot duration so the power-on can play out
@@ -157,33 +126,19 @@ export function Loader({ onReveal, onFinished }: LoaderProps) {
 
     useEffect(() => {
         if (!isReady) return;
-        if (isMobile) {
-            setNeedsManualStart(true);
-            return;
-        }
         // Flip as soon as the last letter has mostly settled
         const lastLamp = lamps.reduce((a, b) => (b.order > a.order ? b : a));
         const settleMs = lastLamp.lagMs + lastLamp.strikeMs * LAST_STRIKE_SHARE;
         const timeout = setTimeout(() => setIsSwitching(true), settleMs);
         return () => clearTimeout(timeout);
-    }, [isReady, isMobile, lamps]);
+    }, [isReady, lamps]);
 
-    // Channel change: uncover the room after the dead air, unmount at the end
+    // Channel change: hand over to the room once the dead air is over
     useEffect(() => {
         if (!isSwitching) return;
         const reveal = setTimeout(onReveal, CHANNEL_REVEAL_MS);
-        const finish = setTimeout(onFinished, CHANNEL_TOTAL_MS);
-        return () => {
-            clearTimeout(reveal);
-            clearTimeout(finish);
-        };
-    }, [isSwitching, onReveal, onFinished]);
-
-    const handleManualStart = () => {
-        // Not awaited: some browsers never settle the request, and the TV must still start
-        void requestFullscreen();
-        setIsSwitching(true);
-    };
+        return () => clearTimeout(reveal);
+    }, [isSwitching, onReveal]);
 
     const percent = Math.round(displayedProgress);
 
@@ -218,12 +173,6 @@ export function Loader({ onReveal, onFinished }: LoaderProps) {
                         })}
                     </h1>
 
-                    {needsManualStart && (
-                        <button type="button" className={styles.power} onClick={handleManualStart}>
-                            {t('loader.play')}
-                        </button>
-                    )}
-                    {needsManualStart && <p className={styles.hint}>{t('loader.landscape')}</p>}
                 </div>
             </div>
             <TvStatic className={styles.static} isActive={isSwitching} />
